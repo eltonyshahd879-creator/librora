@@ -183,4 +183,13 @@ $("logout").onclick=async()=>{await sb.auth.signOut();user=null;libraryId=null;$
 $("menuBtn").onclick=()=>$("side").classList.toggle("open");
 sb.auth.onAuthStateChange(async(event,session)=>{if(event==="SIGNED_IN"&&session&&!user){user=session.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");try{await loadWorkspace()}catch(e){notify(err(e))}}});
 (async()=>{const {data,error}=await sb.auth.getSession();if(error){authMessage(err(error));return}if(data.session){user=data.session.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");try{await loadWorkspace()}catch(e){notify(err(e))}}})();
-</script></body></html>
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./service-worker.js")
+      .then(() => console.log("Librora is ready"))
+      .catch(error => console.error("Service Worker error:", error));
+  });
+}
+</script>
+</body>
