@@ -1,0 +1,18 @@
+{
+  "name": "Librora - نظام إدارة المكتبات",
+  "short_name": "Librora",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/librora/",
+  "scope": "/librora/",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#172b46",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
