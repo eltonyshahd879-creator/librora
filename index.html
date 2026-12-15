@@ -103,60 +103,356 @@ async function booksPage(){
  window.addCopy=id=>copyForm(id);
 }
 function filterTable(id){const q=$(id).value.toLowerCase();document.querySelectorAll("#content tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")}
-function bookForm(x={}){
- const authorOpts=(cache.authors||[]).map(a=>`<option value="${a.id}">${esc(a.authorized_name)}</option>`).join("");
- const subjOpts=(cache.subjects||[]).map(a=>`<option value="${a.id}">${esc(a.preferred_term)}</option>`).join("");
- const schemeOpts=(cache.schemes||[]).map(a=>`<option value="${a.id}">${esc(a.name)} ${esc(a.abbreviation||"")}</option>`).join("");
- modal(x.id?"تعديل بيانات الكتاب":"إضافة كتاب",`<form id="bookForm"><div class="form-grid">
- ${field("عنوان الكتاب *","bkTitle")} ${field("العنوان الفرعي","bkSubtitle")}
- ${field("نوع المادة","bkType","select",'<option value="book">كتاب</option><option value="journal">دورية</option><option value="thesis">رسالة جامعية</option><option value="other">أخرى</option>')}
- ${field("الطبعة","bkEdition")} ${field("سنة النشر","bkYear")} ${field("اللغة (مثال ar)","bkLang")}
- ${field("ISBN","bkIsbn")} ${field("ISSN","bkIssn")} ${field("الناشر","bkPublisher")}
- ${field("الوصف المادي","bkPhysical")} ${field("المستخلص","bkAbstract","textarea")}
- <div class="field wide"><label>المؤلفون</label><select id="bkAuthors" multiple size="5">${authorOpts}</select><small class="subtle">يمكن اختيار أكثر من مؤلف. على الهاتف اضغطي على كل اسم لاختياره أو إلغاء اختياره.</small></div>
- <div class="field wide"><label>إضافة مؤلف جديد</label><div class="toolbar"><input id="newAuthorName" placeholder="اكتبي اسم المؤلف الجديد"><button type="button" class="btn secondary" id="addAuthorBtn">＋ إضافة المؤلف</button></div><small id="authorMsg" class="subtle">اكتبي الاسم ثم اضغطي إضافة المؤلف.</small></div>
- <div class="field wide"><label>رؤوس الموضوعات</label><select id="bkSubjects" multiple size="4">${subjOpts}</select></div>
- ${field("خطة التصنيف","bkScheme","select",`<option value="">بدون</option>${schemeOpts}`)}
- <div class="field"><label>مصطلح التصنيف</label><select id="bkTerm"><option value="">اختاري خطة التصنيف أولًا</option></select></div>
- </div><button class="btn full" id="saveBookBtn">حفظ بيانات الكتاب</button></form>`);
- $("bkTitle").value=x.title||"";$("bkSubtitle").value=x.subtitle||"";$("bkType").value=x.record_type||"book";$("bkEdition").value=x.edition||"";$("bkYear").value=x.publication_year||"";$("bkLang").value=x.language_code||"ar";$("bkIsbn").value=x.isbn||"";$("bkIssn").value=x.issn||"";$("bkPublisher").value=x.publisher_name||"";$("bkPhysical").value=x.physical_description||"";$("bkAbstract").value=x.abstract||"";
- $("addAuthorBtn").onclick=async()=>{
-  const name=$("newAuthorName").value.trim(),msg=$("authorMsg");
-  if(!name){msg.textContent="اكتبي اسم المؤلف أولًا.";return}
-  const existing=(cache.authors||[]).find(a=>a.authorized_name.trim().toLocaleLowerCase()===name.toLocaleLowerCase());
-  if(existing){const opt=[...$("bkAuthors").options].find(o=>o.value===existing.id);if(opt)opt.selected=true;msg.textContent="المؤلف موجود بالفعل وتم اختياره.";return}
-  const btn=$("addAuthorBtn");btn.disabled=true;msg.textContent="جارٍ إضافة المؤلف...";
-  try{
-   const {data,error}=await sb.from("authors").insert({authorized_name:name}).select("id,authorized_name").single();
-   if(error)throw error;
-   cache.authors=cache.authors||[];cache.authors.push(data);
-   const option=document.createElement("option");option.value=data.id;option.textContent=data.authorized_name;option.selected=true;$("bkAuthors").appendChild(option);
-   $("newAuthorName").value="";msg.textContent="تمت إضافة المؤلف واختياره للكتاب.";
-  }catch(e){msg.textContent="تعذرت إضافة المؤلف: "+err(e)}
-  finally{btn.disabled=false}
- };
- $("bkScheme").onchange=async()=>{
-  const s=$("bkScheme").value;
-  if(!s){$("bkTerm").innerHTML='<option value="">بدون</option>';return}
-  $("bkTerm").innerHTML='<option value="">جارٍ التحميل...</option>';
-  const {data,error}=await sb.from("classification_terms").select("id,classification_number,caption").eq("scheme_id",s).order("classification_number").limit(500);
-  $("bkTerm").innerHTML=error?'<option value="">تعذر التحميل</option>':'<option value="">اختاري المصطلح</option>'+(data||[]).map(t=>`<option value="${t.id}">${esc(t.classification_number)} — ${esc(t.caption)}</option>`).join("");
- };
- $("bookForm").onsubmit=async e=>{
-  e.preventDefault();const save=$("saveBookBtn");save.disabled=true;save.textContent="جارٍ الحفظ...";
-  const payload={library_id:libraryId,title:$("bkTitle").value.trim(),subtitle:$("bkSubtitle").value.trim()||null,record_type:$("bkType").value,edition:$("bkEdition").value.trim()||null,publication_year:$("bkYear").value.trim()||null,language_code:$("bkLang").value.trim()||null,isbn:$("bkIsbn").value.trim()||null,issn:$("bkIssn").value.trim()||null,publisher_name:$("bkPublisher").value.trim()||null,physical_description:$("bkPhysical").value.trim()||null,abstract:$("bkAbstract").value.trim()||null,updated_at:new Date().toISOString()};
-  try{
-   let id;
-   if(x.id){const {error}=await sb.from("bibliographic_records").update(payload).eq("id",x.id).eq("library_id",libraryId);if(error)throw error;id=x.id}
-   else{payload.record_number="LIB-"+Date.now().toString().slice(-9);payload.cataloging_status="draft";payload.created_by=user.id;const {data,error}=await sb.from("bibliographic_records").insert(payload).select("id").single();if(error)throw error;id=data.id}
-   for(const aid of [...$("bkAuthors").selectedOptions].map(o=>o.value))await rpc("add_record_author",{p_record_id:id,p_author_id:aid,p_responsibility_role:"author"});
-   for(const sid of [...$("bkSubjects").selectedOptions].map(o=>o.value))await rpc("add_record_subject",{p_record_id:id,p_subject_id:sid});
-   if($("bkTerm").value)await rpc("add_record_classification",{p_record_id:id,p_classification_term_id:$("bkTerm").value,p_is_primary:true});
-   $("modal").classList.add("hidden");await booksPage();notify("تم حفظ بيانات الكتاب والمؤلفين بنجاح.");
-  }catch(er){notify("تعذر الحفظ: "+err(er))}
-  finally{save.disabled=false;save.textContent="حفظ بيانات الكتاب"}
- };
-}
+async function bookForm(x = {}) {
+    const authorOpts = (cache.authors || []).map(a =>
+        `<option value="${a.id}">${a.authorized_name}</option>`
+    ).join("");
+
+    const subjectOpts = (cache.subjects || []).map(s =>
+        `<option value="${s.id}">${s.preferred_term}</option>`
+    ).join("");
+
+    const schemeOpts = (cache.schemes || []).map(s =>
+        `<option value="${s.id}">${s.name}</option>`
+    ).join("");
+
+    modal(
+        x.id ? "تعديل البيانات الببليوجرافية" : "إضافة مادة جديدة",
+        `
+        <form id="bookForm">
+            <div class="form-grid">
+                ${field("العنوان *", "bkTitle")}
+                ${field("العنوان الفرعي", "bkSubtitle")}
+                ${field("نوع المادة", "bkType", "select", `
+                    <option value="book">كتاب</option>
+                    <option value="thesis">رسالة جامعية</option>
+                    <option value="journal">دورية</option>
+                    <option value="other">أخرى</option>
+                `)}
+                ${field("الطبعة", "bkEdition")}
+                ${field("سنة النشر", "bkYear", "number")}
+                ${field("مكان النشر", "bkPlace")}
+                ${field("اللغة", "bkLang")}
+                ${field("الناشر", "bkPublisher")}
+                ${field("ISBN", "bkIsbn")}
+                ${field("ISSN", "bkIssn")}
+                ${field("السلسلة", "bkSeries")}
+                ${field("الوصف المادي", "bkPhysical")}
+
+                <div class="field wide">
+                    <label>المستخلص</label>
+                    <textarea id="bkAbstract"></textarea>
+                </div>
+                                <div id="thesisFields" class="wide hidden">
+                    <div class="notice">بيانات الرسالة الجامعية</div>
+                    <div class="form-grid">
+                        ${field("الجامعة", "bkUniversity")}
+                        ${field("الكلية", "bkCollege")}
+                        ${field("القسم العلمي", "bkDepartment")}
+                        ${field("الدرجة العلمية", "bkDegree")}
+                        ${field("نوع الرسالة", "bkThesisType")}
+                        ${field("المشرف", "bkSupervisor")}
+                        ${field("تاريخ المناقشة", "bkDefenseDate", "date")}
+                        ${field("مكان الرسالة", "bkThesisLocation")}
+                    </div>
+                </div>
+
+                <div id="journalFields" class="wide hidden">
+                    <div class="notice">بيانات الدورية</div>
+                    <div class="form-grid">
+                        ${field("رقم المجلد", "bkVolume")}
+                        ${field("رقم العدد", "bkIssue")}
+                        ${field("نطاق الصفحات", "bkPages")}
+                    </div>
+                </div>
+
+                <div class="field wide">
+                    <label>المؤلفون</label>
+                    <select id="bkAuthors" multiple size="5">${authorOpts}</select>
+                </div>
+
+                <div class="field wide">
+                    <label>إضافة مؤلف جديد</label>
+                    <div class="toolbar">
+                        <input id="newAuthorName" placeholder="اسم المؤلف">
+                        <button type="button" class="btn secondary" id="addAuthorBtn">إضافة مؤلف</button>
+                    </div>
+                    <small id="authorMsg" class="subtle"></small>
+                </div>
+
+                <div class="field wide">
+                    <label>رؤوس الموضوعات</label>
+                    <select id="bkSubjects" multiple size="4">${subjectOpts}</select>
+                </div>
+
+                ${field("خطة التصنيف", "bkScheme", "select",
+                    `<option value="">اختاري خطة التصنيف</option>${schemeOpts}`)}
+
+                <div class="field">
+                    <label>مصطلح التصنيف</label>
+                    <select id="bkTerm">
+                        <option value="">اختاري خطة التصنيف أولًا</option>
+                    </select>
+                </div>
+            </div>
+
+            <button class="btn full" id="saveBookBtn">حفظ البيانات</button>
+        </form>
+        `
+    );
+
+    const set = (id, value) => {
+        if ($(id)) $(id).value = value ?? "";
+    };
+     set("bkTitle", x.title);
+    set("bkSubtitle", x.subtitle);
+    set("bkType", x.record_type || "book");
+    set("bkEdition", x.edition);
+    set("bkYear", x.publication_year);
+    set("bkPlace", x.publication_place);
+    set("bkLang", x.language_code || "ar");
+    set("bkPublisher", x.publisher_name);
+    set("bkIsbn", x.isbn);
+    set("bkIssn", x.issn);
+    set("bkSeries", x.series_title);
+    set("bkPhysical", x.physical_description);
+    set("bkAbstract", x.abstract);
+    set("bkUniversity", x.university_name);
+    set("bkCollege", x.college_name);
+    set("bkDepartment", x.department_name);
+    set("bkDegree", x.degree_name);
+    set("bkThesisType", x.thesis_type);
+    set("bkSupervisor", x.supervisor_name);
+    set("bkDefenseDate", x.defense_date);
+    set("bkThesisLocation", x.thesis_location);
+    set("bkVolume", x.volume_number);
+    set("bkIssue", x.issue_number);
+    set("bkPages", x.page_range);
+
+    function toggleFields() {
+        const type = $("bkType").value;
+        $("thesisFields").classList.toggle("hidden", type !== "thesis");
+        $("journalFields").classList.toggle("hidden", type !== "journal");
+    }
+
+    $("bkType").onchange = toggleFields;
+    toggleFields();
+
+    async function loadTerms(schemeId, selectedId = "") {
+        if (!schemeId) {
+            $("bkTerm").innerHTML =
+                '<option value="">اختاري خطة التصنيف أولًا</option>';
+            return;
+        }
+
+        const { data, error } = await sb
+            .from("classification_terms")
+            .select("id,classification_number,caption")
+            .eq("scheme_id", schemeId)
+            .order("classification_number");
+
+        if (error) {
+            $("bkTerm").innerHTML =
+                '<option value="">تعذر تحميل المصطلحات</option>';
+            return;
+        }
+
+        $("bkTerm").innerHTML =
+            '<option value="">اختاري المصطلح</option>' +
+            (data || []).map(t => `
+                <option value="${t.id}">
+                    ${t.classification_number} - ${t.caption}
+                </option>
+            `).join("");
+
+        if (selectedId) set("bkTerm", selectedId);
+    }
+
+    $("bkScheme").onchange = () => loadTerms($("bkScheme").value);
+     if (x.id) {
+        const [authors, subjects, classifications] = await Promise.all([
+            sb.from("record_authors")
+                .select("author_id")
+                .eq("record_id", x.id),
+
+            sb.from("record_subjects")
+                .select("subject_id")
+                .eq("record_id", x.id),
+
+            sb.from("record_classifications")
+                .select("classification_term_id,is_primary")
+                .eq("record_id", x.id)
+        ]);
+
+        if (authors.error || subjects.error || classifications.error) {
+            notify("تعذر تحميل بعض الارتباطات القديمة.");
+        }
+
+        const authorIds = (authors.data || []).map(a => a.author_id);
+        const subjectIds = (subjects.data || []).map(s => s.subject_id);
+
+        [...$("bkAuthors").options].forEach(o => {
+            o.selected = authorIds.includes(o.value);
+        });
+
+        [...$("bkSubjects").options].forEach(o => {
+            o.selected = subjectIds.includes(o.value);
+        });
+
+        const classification =
+            (classifications.data || []).find(c => c.is_primary) ||
+            (classifications.data || [])[0];
+
+        if (classification) {
+            const { data: term } = await sb
+                .from("classification_terms")
+                .select("id,scheme_id")
+                .eq("id", classification.classification_term_id)
+                .maybeSingle();
+
+            if (term) {
+                set("bkScheme", term.scheme_id);
+                await loadTerms(term.scheme_id, term.id);
+            }
+        }
+    }
+
+    $("addAuthorBtn").onclick = async () => {
+        const name = $("newAuthorName").value.trim();
+
+        if (!name) {
+            $("authorMsg").textContent = "اكتبي اسم المؤلف أولًا.";
+            return;
+        }
+
+        try {
+            const { data, error } = await sb
+                .from("authors")
+                .insert({ authorized_name: name })
+                .select("id,authorized_name")
+                .single();
+
+            if (error) throw error;
+
+            cache.authors.push(data);
+
+            const option = document.createElement("option");
+            option.value = data.id;
+            option.textContent = data.authorized_name;
+            option.selected = true;
+
+            $("bkAuthors").appendChild(option);
+            $("newAuthorName").value = "";
+            $("authorMsg").textContent = "تمت إضافة المؤلف واختياره.";
+
+        } catch (e) {
+            $("authorMsg").textContent = "تعذرت الإضافة: " + err(e);
+        }
+    };
+     $("bookForm").onsubmit = async e => {
+        e.preventDefault();
+
+        const btn = $("saveBookBtn");
+        btn.disabled = true;
+        btn.textContent = "جارٍ الحفظ...";
+
+        const value = id => $(id).value.trim() || null;
+
+        const payload = {
+            library_id: libraryId,
+            title: value("bkTitle"),
+            subtitle: value("bkSubtitle"),
+            record_type: $("bkType").value,
+            edition: value("bkEdition"),
+            publication_year: value("bkYear")
+                ? Number(value("bkYear")) : null,
+            publication_place: value("bkPlace"),
+            language_code: value("bkLang"),
+            publisher_name: value("bkPublisher"),
+            isbn: value("bkIsbn"),
+            issn: value("bkIssn"),
+            series_title: value("bkSeries"),
+            physical_description: value("bkPhysical"),
+            abstract: value("bkAbstract"),
+            university_name: value("bkUniversity"),
+            college_name: value("bkCollege"),
+            department_name: value("bkDepartment"),
+            degree_name: value("bkDegree"),
+            thesis_type: value("bkThesisType"),
+            supervisor_name: value("bkSupervisor"),
+            defense_date: value("bkDefenseDate"),
+            thesis_location: value("bkThesisLocation"),
+            volume_number: value("bkVolume"),
+            issue_number: value("bkIssue"),
+            page_range: value("bkPages")
+        };
+
+        try {
+            let recordId;
+
+            if (x.id) {
+                const { error } = await sb
+                    .from("bibliographic_records")
+                    .update(payload)
+                    .eq("id", x.id)
+                    .eq("library_id", libraryId);
+
+                if (error) throw error;
+                recordId = x.id;
+
+            } else {
+                payload.record_number =
+                    "LIB-" + Date.now().toString().slice(-9);
+
+                payload.cataloging_status = "draft";
+                payload.created_by = user.id;
+
+                const { data, error } = await sb
+                    .from("bibliographic_records")
+                    .insert(payload)
+                    .select("id")
+                    .single();
+
+                if (error) throw error;
+                recordId = data.id;
+            }
+
+            for (const option of $("bkAuthors").selectedOptions) {
+                await rpc("add_record_author", {
+                    p_record_id: recordId,
+                    p_author_id: option.value,
+                    p_responsibility_role: "author"
+                });
+            }
+
+            for (const option of $("bkSubjects").selectedOptions) {
+                await rpc("add_record_subject", {
+                    p_record_id: recordId,
+                    p_subject_id: option.value
+                });
+            }
+
+            if ($("bkTerm").value) {
+                await rpc("add_record_classification", {
+                    p_record_id: recordId,
+                    p_classification_term_id: $("bkTerm").value,
+                    p_is_primary: true
+                });
+            }
+
+            $("modal").classList.add("hidden");
+            await booksPage();
+            notify("تم حفظ البيانات بنجاح.");
+
+        } catch (e) {
+            notify("تعذر الحفظ: " + err(e));
+
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "حفظ البيانات";
+        }
+    };
+ }
 function copyForm(recordId){
  modal("إضافة نسخة مادية",`<form id="copyForm"><div class="form-grid">${field("الباركود *","cpBarcode")}${field("رقم الاقتناء","cpAcc")}${field("الموقع","cpLocation")}${field("رقم الرف / التصنيف","cpShelf")}${field("تاريخ الاقتناء","cpDate","date")}${field("السعر","cpPrice","number")}</div><button class="btn full">حفظ النسخة</button></form>`);
  $("cpBarcode").value="BAR-"+Date.now().toString().slice(-8);
