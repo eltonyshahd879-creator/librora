@@ -195,13 +195,17 @@ async function bookForm(x = {}) {
                     </select>
                 </div>
             </div>
-
-            <button class="btn full" id="saveBookBtn">حفظ البيانات</button>
+            <button type="submit" class="btn full" id="saveBookBtn"
+                style="display:block;width:100%;min-height:48px;margin-top:20px;position:relative;z-index:10;">
+                حفظ البيانات
+            </button>
         </form>
         `
     );
 
     const set = (id, value) => {
+        
+
         if ($(id)) $(id).value = value ?? "";
     };
      set("bkTitle", x.title);
