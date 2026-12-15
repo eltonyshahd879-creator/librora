@@ -48,8 +48,96 @@ function authView(v){["loginView","signupView","forgotView"].forEach(id=>$(id).c
 function authMessage(t,ok=false){$("authMsg").textContent=t;$("authMsg").className="msg"+(ok?" ok":"")}
 function notify(t){alert(t)}
 async function rpc(name,args){const {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
-async function getRows(table,select="*"){const {data,error}=await sb.from(table).select(select).eq("library_id",libraryId).order("created_at",{ascending:false}).limit(250);if(error)throw error;return data||[]}
-async function loadWorkspace(){
+async function getRows(table,select="*"){
+ let q=sb.from(table)
+  .select(select)
+  .eq("library_id",libraryId);
+async function getRowsAll(table,select="*"){
+ const {data,error}=await sb
+  .from(table)
+  .select(select)
+  .eq("library_id",libraryId)
+  .order("created_at",{ascending:false})
+  .limit(500);
+
+ if(error)throw error;
+ return data||[];
+}
+ const archiveTables=[
+  "bibliographic_records",
+  "items",
+  "patrons",
+  "reservations",
+  "fines"
+ ];
+
+ if(archiveTables.includes(table)){
+  q=q.is("archived_at",null);
+ }
+
+ const {data,error}=await q
+  .order("created_at",{ascending:false})
+  .limit(250);
+
+ if(error)throw error;
+ return data||[];
+}
+ 
+async function archiveRow(table,id,label){
+ const allowed=[
+  "bibliographic_records",
+  "items",
+  "patrons",
+  "reservations",
+  "fines"
+ ];
+
+ if(!allowed.includes(table)){
+  notify("لا يمكن أرشفة هذا النوع من البيانات.");
+  return;
+ }
+
+ if(table==="items"){
+  const {data:loans,error}=await sb
+   .from("loans").select("id")
+   .eq("item_id",id)
+   .eq("library_id",libraryId)
+   .eq("loan_status","active");
+
+  if(error)throw error;
+
+  if(loans?.length){
+   notify("لا يمكن أرشفة نسخة عليها إعارة نشطة.");
+   return;
+  }
+ }
+
+ if(!confirm("هل تريدين أرشفة "+label+"؟ لن يتم حذف بياناته نهائيًا."))return;
+
+ const reason=prompt("سبب الأرشفة (اختياري):")||null;
+
+ try{
+  const {error}=await sb.from(table).update({
+   archived_at:new Date().toISOString(),
+   archived_by:user.id,
+   archive_reason:reason
+  }).eq("id",id)
+   .eq("library_id",libraryId)
+   .is("archived_at",null);
+
+  if(error)throw error;
+
+  notify("تمت أرشفة "+label+" بنجاح.");
+  await showPage(page);
+
+ }catch(e){
+  notify("تعذرت الأرشفة: "+err(e));
+ }
+}
+
+window.archiveRow=archiveRow;
+ 
+ async function loadWorkspace(){
  const {data:m,error:me}=await sb.from("library_memberships").select("library_id,role,status").eq("user_id",user.id).eq("status","active");if(me)throw me;
  if(!m?.length){
   const md=user.user_metadata||{};
@@ -103,15 +191,119 @@ async function dashboard(){
 }
 async function booksPage(){
  const rows=await getRows("bibliographic_records");
- const [authors,subjects,schemes,items]=await Promise.all([sb.from("authors").select("id,authorized_name").order("authorized_name").limit(500),sb.from("subjects").select("id,preferred_term").order("preferred_term").limit(500),sb.from("classification_schemes").select("id,name,abbreviation").order("name"),getRows("items")]);
- if(authors.error)throw authors.error;if(subjects.error)throw subjects.error;if(schemes.error)throw schemes.error;
+ const [authors,subjects,schemes,items]=await Promise.all([
+  sb.from("authors").select("id,authorized_name").order("authorized_name").limit(500),
+  sb.from("subjects").select("id,preferred_term").order("preferred_term").limit(500),
+  sb.from("classification_schemes").select("id,name,abbreviation").order("name"),
+  getRows("items")
+ ]);
+ if(authors.error)throw authors.error;
+ if(subjects.error)throw subjects.error;
+ if(schemes.error)throw schemes.error;
+
  cache={...cache,authors:authors.data||[],subjects:subjects.data||[],schemes:schemes.data||[],items};
+
  const btn=`<button class="btn" id="addBook">＋ إضافة كتاب</button>`;
- $("content").innerHTML=pageHead("الكتب والفهرسة","تسجيل البيانات الببليوجرافية والنسخ وربط المؤلفين والموضوعات والتصنيف.",btn)+`<div class="toolbar"><input id="bookSearch" placeholder="ابحثي بالعنوان أو ISBN أو رقم التسجيل"><select id="bookType"><option value="">كل الأنواع</option><option>book</option><option>journal</option><option>thesis</option><option>other</option></select></div><div class="panel">${table(["رقم التسجيل","العنوان","النوع","سنة النشر","النسخ","حالة الفهرسة",""],rows.map(x=>{const n=items.filter(i=>i.record_id===x.id).length;return `<tr><td>${esc(x.record_number)}</td><td><b>${esc(x.title)}</b><div class="subtle">${esc(x.isbn||"")}</div></td><td>${esc(x.record_type)}</td><td>${esc(x.publication_year||"—")}</td><td>${n}</td><td><span class="pill">${esc(x.cataloging_status)}</span></td><td><button class="btn small secondary" onclick="editBook('${x.id}')">تعديل</button> <button class="btn small" onclick="addCopy('${x.id}')">＋ نسخة</button></td></tr>`}).reverse())}</div>`;
- $("addBook").onclick=()=>bookForm();$("bookSearch").oninput=()=>filterTable("bookSearch");$("bookType").onchange=()=>filterTable("bookSearch");
- window.editBook=id=>{const x=rows.find(z=>z.id===id);bookForm(x)};
+
+ $("content").innerHTML=pageHead(
+  "الكتب والفهرسة",
+  "إدارة البيانات الببليوجرافية والنسخ والأسعار.",
+  btn
+ )+`<div class="toolbar">
+ <input id="bookSearch" placeholder="ابحثي بالعنوان أو ISBN أو رقم التسجيل">
+ <select id="bookType">
+ <option value="">كل الأنواع</option>
+ <option>book</option><option>journal</option>
+ <option>thesis</option><option>other</option>
+ </select></div>
+ <div class="panel">${table(
+ ["رقم التسجيل","العنوان","النوع","سنة النشر","النسخ والأسعار","حالة الفهرسة","الإجراءات"],
+ rows.map(x=>{
+  const copies=items.filter(i=>i.record_id===x.id);
+  const copyHTML=copies.length?copies.map(i=>`
+   <div style="border-bottom:1px solid #eee;padding:5px 0">
+    <b>${esc(i.barcode)}</b>
+    <span class="subtle"> | ${esc(i.price??"غير محدد")} ج.م</span>
+    <button class="btn small secondary" onclick="editCopy('${i.id}')">تعديل</button>
+    <button class="btn small danger" onclick="archiveRow('items','${i.id}','النسخة')">أرشفة</button>
+   </div>`).join(""):"لا توجد نسخ";
+  return `<tr>
+   <td>${esc(x.record_number)}</td>
+   <td><b>${esc(x.title)}</b><div class="subtle">${esc(x.isbn||"")}</div></td>
+   <td>${esc(x.record_type)}</td>
+   <td>${esc(x.publication_year||"—")}</td>
+   <td>${copies.length}<div class="subtle">${copyHTML}</div></td>
+   <td><span class="pill">${esc(x.cataloging_status)}</span></td>
+   <td>
+    <button class="btn small secondary" onclick="editBook('${x.id}')">تعديل</button>
+    <button class="btn small" onclick="addCopy('${x.id}')">＋ نسخة</button>
+    <button class="btn small danger" onclick="archiveBook('${x.id}')">أرشفة الكتاب</button>
+   </td>
+  </tr>`;
+ }).reverse()
+ )}</div>`;
+
+ $("addBook").onclick=()=>bookForm();
+ $("bookSearch").oninput=()=>filterTable("bookSearch");
+ $("bookType").onchange=()=>filterTable("bookSearch");
+
+ window.editBook=id=>bookForm(rows.find(z=>z.id===id));
  window.addCopy=id=>copyForm(id);
-}
+ window.editCopy=id=>{
+ const item=items.find(z=>z.id===id);
+ if(item)copyForm(item.record_id,item);
+};
+ window.archiveBook=async function(id){
+ if(!confirm("سيتم أرشفة الكتاب ونسخه. هل تريدين المتابعة؟"))return;
+
+ try{
+  const {data:items,error:ie}=await sb
+   .from("items").select("id")
+   .eq("record_id",id)
+   .eq("library_id",libraryId);
+
+  if(ie)throw ie;
+
+  const ids=(items||[]).map(x=>x.id);
+
+  if(ids.length){
+   const {data:active,error:le}=await sb
+    .from("loans").select("id")
+    .in("item_id",ids)
+    .eq("loan_status","active");
+
+   if(le)throw le;
+
+   if(active?.length){
+    notify("لا يمكن أرشفة الكتاب؛ توجد نسخة لها إعارة نشطة.");
+    return;
+   }
+
+   const {error}=await sb.from("items").update({
+    archived_at:new Date().toISOString(),
+    archived_by:user.id,
+    archive_reason:"أرشفة الكتاب"
+   }).in("id",ids).eq("library_id",libraryId);
+
+   if(error)throw error;
+  }
+
+  const {error}=await sb.from("bibliographic_records").update({
+   archived_at:new Date().toISOString(),
+   archived_by:user.id,
+   archive_reason:"أرشفة الكتاب"
+  }).eq("id",id).eq("library_id",libraryId);
+
+  if(error)throw error;
+
+  notify("تمت أرشفة الكتاب ونسخه.");
+  await showPage("books");
+
+ }catch(e){
+  notify("تعذرت الأرشفة: "+err(e));
+ }
+};
+ 
 function filterTable(id){const q=$(id).value.toLowerCase();document.querySelectorAll("#content tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")}
 async function bookForm(x = {}) {
     const authorOpts = (cache.authors || []).map(a =>
@@ -467,43 +659,560 @@ async function bookForm(x = {}) {
         }
     };
  }
-function copyForm(recordId){
- modal("إضافة نسخة مادية",`<form id="copyForm"><div class="form-grid">${field("الباركود *","cpBarcode")}${field("رقم الاقتناء","cpAcc")}${field("الموقع","cpLocation")}${field("رقم الرف / التصنيف","cpShelf")}${field("تاريخ الاقتناء","cpDate","date")}${field("السعر","cpPrice","number")}</div><button class="btn full">حفظ النسخة</button></form>`);
- $("cpBarcode").value="BAR-"+Date.now().toString().slice(-8);
- $("copyForm").onsubmit=async e=>{e.preventDefault();const row={library_id:libraryId,record_id:recordId,barcode:$("cpBarcode").value.trim(),accession_number:$("cpAcc").value.trim()||null,location:$("cpLocation").value.trim()||null,shelf_mark:$("cpShelf").value.trim()||null,acquisition_date:$("cpDate").value||null,price:$("cpPrice").value?Number($("cpPrice").value):null,item_status:"available"};try{const {error}=await sb.from("items").insert(row);if(error)throw error;$("modal").classList.add("hidden");await booksPage();notify("تمت إضافة النسخة")}catch(e){notify(err(e))}};
-}
+function copyForm(recordId,x={}){
+ modal(
+  x.id?"تعديل بيانات النسخة":"إضافة نسخة مادية",
+  `<form id="copyForm">
+   <div class="form-grid">
+    ${field("الباركود *","cpBarcode")}
+    ${field("رقم الاقتناء","cpAcc")}
+    ${field("الموقع","cpLocation")}
+    ${field("رقم الرف / التصنيف","cpShelf")}
+    ${field("تاريخ الاقتناء","cpDate","date")}
+    ${field("السعر بالجنيه","cpPrice","number",'min="0" step="0.01"')}
+   </div>
+   <button class="btn full">حفظ النسخة</button>
+  </form>`
+ );
+
+ $("cpBarcode").value=x.barcode||("BAR-"+Date.now().toString().slice(-8));
+ $("cpAcc").value=x.accession_number||"";
+ $("cpLocation").value=x.location||"";
+ $("cpShelf").value=x.shelf_mark||"";
+ $("cpDate").value=x.acquisition_date||"";
+ $("cpPrice").value=x.price??"";
+
+ $("copyForm").onsubmit=async e=>{
+  e.preventDefault();
+
+  const row={
+   barcode:$("cpBarcode").value.trim(),
+   accession_number:$("cpAcc").value.trim()||null,
+   location:$("cpLocation").value.trim()||null,
+   shelf_mark:$("cpShelf").value.trim()||null,
+   acquisition_date:$("cpDate").value||null,
+   price:$("cpPrice").value?Number($("cpPrice").value):null
+  };
+
+  try{
+   let result;
+
+   if(x.id){
+    result=await sb.from("items").update(row)
+     .eq("id",x.id).eq("library_id",libraryId);
+   }else{
+    result=await sb.from("items").insert({
+     ...row,
+     library_id:libraryId,
+     record_id:recordId,
+     item_status:"available"
+    });
+   }
+
+   if(result.error)throw result.error;
+
+   $("modal").classList.add("hidden");
+   await booksPage();
+   notify("تم حفظ بيانات النسخة بنجاح.");
+
+  }catch(e){
+   notify("تعذر حفظ النسخة: "+err(e));
+  }
+ };
+   }
+
 async function patronsPage(){
- const rows=await getRows("patrons");$("content").innerHTML=pageHead("المستفيدون","تسجيل بيانات الأعضاء ومتابعة حالة العضوية.",'<button class="btn" id="addPatron">＋ مستفيد جديد</button>')+`<div class="toolbar"><input id="patronSearch" placeholder="ابحثي بالاسم أو رقم العضوية أو الهاتف"></div><div class="panel">${table(["رقم العضوية","الاسم","البريد","الهاتف","النوع","الحالة",""],rows.map(x=>`<tr><td>${esc(x.patron_number)}</td><td><b>${esc(x.full_name)}</b></td><td>${esc(x.email||"—")}</td><td>${esc(x.phone||"—")}</td><td>${esc(x.patron_type)}</td><td><span class="pill ${x.status==="active"?"green":"amber"}">${esc(x.status)}</span></td><td><button class="btn small secondary" onclick="editPatron('${x.id}')">تعديل</button></td></tr>`))}</div>`;
- $("addPatron").onclick=()=>patronForm();$("patronSearch").oninput=()=>filterTable("patronSearch");window.editPatron=id=>patronForm(rows.find(x=>x.id===id));
+ const rows=await getRows("patrons");
+
+ $("content").innerHTML=pageHead(
+  "المستفيدون",
+  "تسجيل بيانات الأعضاء ومتابعة حالة العضوية.",
+  '<button class="btn" id="addPatron">＋ مستفيد جديد</button>'
+ )+`<div class="toolbar">
+ <input id="patronSearch" placeholder="ابحثي بالاسم أو رقم العضوية أو الهاتف">
+ </div>
+ <div class="panel">${table(
+ ["رقم العضوية","الاسم","البريد","الهاتف","النوع","الحالة","الإجراءات"],
+ rows.map(x=>`<tr>
+ <td>${esc(x.patron_number)}</td>
+ <td><b>${esc(x.full_name)}</b></td>
+ <td>${esc(x.email||"—")}</td>
+ <td>${esc(x.phone||"—")}</td>
+ <td>${esc(x.patron_type)}</td>
+ <td><span class="pill ${x.status==="active"?"green":"amber"}">${esc(x.status)}</span></td>
+ <td>
+ <button class="btn small secondary" onclick="editPatron('${x.id}')">تعديل</button>
+ <button class="btn small danger" onclick="archivePatron('${x.id}')">أرشفة</button>
+ </td>
+ </tr>`)
+ )}</div>`;
+
+ $("addPatron").onclick=()=>patronForm();
+ $("patronSearch").oninput=()=>filterTable("patronSearch");
+ window.editPatron=id=>patronForm(rows.find(x=>x.id===id));
 }
+
+window.archivePatron=async function(id){
+ if(!confirm("هل تريدين أرشفة المستفيد؟"))return;
+
+ try{
+  const {data:loans,error:le}=await sb
+   .from("loans").select("id")
+   .eq("patron_id",id)
+   .eq("library_id",libraryId)
+   .eq("loan_status","active");
+
+  if(le)throw le;
+
+  if(loans?.length){
+   notify("لا يمكن أرشفة المستفيد؛ لديه إعارة نشطة.");
+   return;
+  }
+
+  const {data:fines,error:fe}=await sb
+   .from("fines").select("id")
+   .eq("patron_id",id)
+   .eq("library_id",libraryId)
+   .eq("fine_status","unpaid")
+   .is("archived_at",null);
+
+  if(fe)throw fe;
+
+  if(fines?.length){
+   notify("لا يمكن أرشفة المستفيد؛ لديه غرامات غير مسددة.");
+   return;
+  }
+
+  await archiveRow("patrons",id,"المستفيد");
+
+ }catch(e){
+  notify("تعذرت الأرشفة: "+err(e));
+ }
+};
+    
 function patronForm(x={}){
  modal(x.id?"تعديل مستفيد":"إضافة مستفيد",`<form id="patronForm"><div class="form-grid">${field("الاسم الكامل *","ptName")}${field("رقم العضوية *","ptNo")}${field("البريد الإلكتروني","ptEmail","email")}${field("الهاتف","ptPhone","tel")}${field("نوع المستفيد","ptType","select",'<option value="regular">عادي</option><option value="student">طالب</option><option value="faculty">هيئة تدريس</option><option value="staff">موظف</option><option value="child">طفل</option>')}${field("القسم","ptDept")}${field("بداية العضوية","ptStart","date")}${field("نهاية العضوية","ptEnd","date")}${field("الحالة","ptStatus","select",'<option value="active">نشط</option><option value="suspended">موقوف</option><option value="expired">منتهي</option>')}</div><button class="btn full">حفظ</button></form>`);
  $("ptName").value=x.full_name||"";$("ptNo").value=x.patron_number||"PT-"+Date.now().toString().slice(-7);$("ptEmail").value=x.email||"";$("ptPhone").value=x.phone||"";$("ptType").value=x.patron_type||"regular";$("ptDept").value=x.department||"";$("ptStart").value=x.membership_start||new Date().toISOString().slice(0,10);$("ptEnd").value=x.membership_end||"";$("ptStatus").value=x.status||"active";
  $("patronForm").onsubmit=async e=>{e.preventDefault();const row={library_id:libraryId,full_name:$("ptName").value.trim(),patron_number:$("ptNo").value.trim(),email:$("ptEmail").value.trim()||null,phone:$("ptPhone").value.trim()||null,patron_type:$("ptType").value,department:$("ptDept").value.trim()||null,membership_start:$("ptStart").value,status:$("ptStatus").value,membership_end:$("ptEnd").value||null};try{const q=x.id?sb.from("patrons").update(row).eq("id",x.id).eq("library_id",libraryId):sb.from("patrons").insert(row);const {error}=await q;if(error)throw error;$("modal").classList.add("hidden");await patronsPage();notify("تم حفظ المستفيد")}catch(e){notify(err(e))}};
 }
 async function loansPage(){
- const [loans,items,patrons,records]=await Promise.all([getRows("loans"),getRows("items"),getRows("patrons"),getRows("bibliographic_records")]);
- const im=Object.fromEntries(items.map(x=>[x.id,x])),pm=Object.fromEntries(patrons.map(x=>[x.id,x])),rm=Object.fromEntries(records.map(x=>[x.id,x]));
- $("content").innerHTML=pageHead("الإعارة والإرجاع","إدارة حركة إعارة النسخ ومواعيد الإرجاع.",'<button class="btn" id="newLoan">＋ إعارة جديدة</button>')+`<div class="panel">${table(["الكتاب","الباركود","المستفيد","تاريخ الإعارة","تاريخ الاستحقاق","الحالة",""],loans.map(x=>`<tr><td>${esc(rm[im[x.item_id]?.record_id]?.title||"—")}</td><td>${esc(im[x.item_id]?.barcode||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc(x.loan_date)}</td><td>${esc(x.due_date)}</td><td><span class="pill ${x.loan_status==="active"?"amber":"green"}">${esc(x.loan_status)}</span></td><td>${x.loan_status==="active"?`<button class="btn small" onclick="returnLoan('${x.id}')">تسجيل الإرجاع</button>`:"—"}</td></tr>`))}</div>`;
- $("newLoan").onclick=()=>loanForm(items.filter(i=>i.item_status==="available"),patrons);
- window.returnLoan=async id=>{if(!confirm("تأكيد تسجيل إرجاع النسخة؟"))return;try{await rpc("return_loan",{p_loan_id:id});await loansPage()}catch(e){notify(err(e))}};
-}
+  const [loans,itemsAll,patronsAll,recordsAll,items,patrons]=await Promise.all([
+  getRows("loans"),
+  getRowsAll("items"),
+  getRowsAll("patrons"),
+  getRowsAll("bibliographic_records"),
+  getRows("items"),
+  getRows("patrons")
+ ]);
+
+ const im=Object.fromEntries(itemsAll.map(x=>[x.id,x]));
+ const pm=Object.fromEntries(patronsAll.map(x=>[x.id,x]));
+ const rm=Object.fromEntries(recordsAll.map(x=>[x.id,x]));
+
+ $("content").innerHTML=pageHead(
+  "الإعارة والإرجاع",
+  "إدارة حركة إعارة النسخ ومواعيد الإرجاع.",
+  '<button class="btn" id="newLoan">＋ إعارة جديدة</button>'
+ )+`<div class="panel">${table(
+  ["الكتاب","الباركود","المستفيد","تاريخ الإعارة","تاريخ الاستحقاق","الحالة",""],
+  loans.map(x=>`<tr>
+   <td>${esc(rm[im[x.item_id]?.record_id]?.title||"—")}</td>
+   <td>${esc(im[x.item_id]?.barcode||"—")}</td>
+   <td>${esc(pm[x.patron_id]?.full_name||"—")}</td>
+   <td>${esc(x.loan_date)}</td>
+   <td>${esc(x.due_date)}</td>
+   <td><span class="pill ${x.loan_status==="active"?"amber":"green"}">${esc(x.loan_status)}</span></td>
+   <td>${x.loan_status==="active"?`<button class="btn small" onclick="returnLoan('${x.id}')">تسجيل الإرجاع</button>`:"—"}</td>
+  </tr>`)
+ )}</div>`;
+
+ $("newLoan").onclick=()=>loanForm(
+  items.filter(i=>i.item_status==="available"),
+  patrons.filter(p=>p.status==="active")
+ );
+
+ window.returnLoan=async id=>{
+  if(!confirm("تأكيد تسجيل إرجاع النسخة؟"))return;
+  try{
+   await rpc("return_loan",{p_loan_id:id});
+   await loansPage();
+  }catch(e){
+   notify(err(e));
+  }
+ };
+         }
 function loanForm(items,patrons){
  modal("تسجيل إعارة",`<form id="loanForm">${field("النسخة المتاحة","lnItem","select",items.map(i=>`<option value="${i.id}">${esc(i.barcode)} — ${esc(i.shelf_mark||i.location||"")}</option>`).join(""))}${field("المستفيد","lnPatron","select",patrons.filter(p=>p.status==="active").map(p=>`<option value="${p.id}">${esc(p.full_name)} — ${esc(p.patron_number)}</option>`).join(""))}${field("تاريخ الاستحقاق","lnDue","date")}<button class="btn full">تأكيد الإعارة</button></form>`);
  $("lnDue").value=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
  $("loanForm").onsubmit=async e=>{e.preventDefault();try{await rpc("create_loan",{p_library_id:libraryId,p_item_id:$("lnItem").value,p_patron_id:$("lnPatron").value,p_due_date:$("lnDue").value});$("modal").classList.add("hidden");await loansPage();notify("تم تسجيل الإعارة")}catch(e){notify(err(e))}};
 }
+
+
 async function reservationsPage(){
- const [rows,records,patrons]=await Promise.all([getRows("reservations"),getRows("bibliographic_records"),getRows("patrons")]);const rm=Object.fromEntries(records.map(x=>[x.id,x])),pm=Object.fromEntries(patrons.map(x=>[x.id,x]));
- $("content").innerHTML=pageHead("الحجوزات","متابعة طلبات حجز عناوين الكتب.",'<button class="btn" id="newReservation">＋ حجز جديد</button>')+`<div class="panel">${table(["الكتاب","المستفيد","تاريخ الحجز","انتهاء الحجز","الحالة"],rows.map(x=>`<tr><td>${esc(rm[x.record_id]?.title||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc((x.reservation_date||"").slice(0,10))}</td><td>${esc(x.expiry_date||"—")}</td><td><span class="pill">${esc(x.reservation_status)}</span></td></tr>`))}</div>`;
- $("newReservation").onclick=()=>{modal("إنشاء حجز",`<form id="resForm">${field("الكتاب","rsRecord","select",records.map(r=>`<option value="${r.id}">${esc(r.title)}</option>`).join(""))}${field("المستفيد","rsPatron","select",patrons.filter(p=>p.status==="active").map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}${field("تاريخ انتهاء الحجز (اختياري)","rsExpiry","date")}<button class="btn full">حفظ الحجز</button></form>`);$("resForm").onsubmit=async e=>{e.preventDefault();try{await rpc("create_reservation",{p_library_id:libraryId,p_record_id:$("rsRecord").value,p_patron_id:$("rsPatron").value,p_expiry_date:$("rsExpiry").value||null});$("modal").classList.add("hidden");await reservationsPage()}catch(e){notify(err(e))}}};
-}
+ const [rows,recordsAll,patronsAll,records,patrons]=await Promise.all([
+  getRows("reservations"),
+  getRowsAll("bibliographic_records"),
+  getRowsAll("patrons"),
+  getRows("bibliographic_records"),
+  getRows("patrons")
+ ]);
+
+ const rm=Object.fromEntries(recordsAll.map(x=>[x.id,x]));
+ const pm=Object.fromEntries(patronsAll.map(x=>[x.id,x]));
+
+ $("content").innerHTML=pageHead(
+  "الحجوزات",
+  "متابعة طلبات الحجز وتعديلها وإلغاؤها.",
+  '<button class="btn" id="newReservation">＋ حجز جديد</button>'
+ )+`<div class="toolbar">
+ <input id="reservationSearch" placeholder="ابحثي باسم الكتاب أو المستفيد">
+ </div>
+ <div class="panel">${table(
+ ["الكتاب","المستفيد","تاريخ الحجز","انتهاء الحجز","الحالة","الإجراءات"],
+ rows.map(x=>`<tr>
+ <td>${esc(rm[x.record_id]?.title||"—")}</td>
+ <td>${esc(pm[x.patron_id]?.full_name||"—")}</td>
+ <td>${esc((x.reservation_date||"").slice(0,10))}</td>
+ <td>${esc(x.expiry_date||"—")}</td>
+ <td><span class="pill">${esc(x.reservation_status)}</span></td>
+ <td>
+ ${x.reservation_status!=="cancelled"?`
+ <button class="btn small secondary" onclick="editReservation('${x.id}')">تعديل</button>
+ <button class="btn small danger" onclick="cancelReservation('${x.id}')">إلغاء</button>
+ `:"ملغى"}
+ </td>
+ </tr>`)
+ )}</div>`;
+
+ $("reservationSearch").oninput=()=>filterTable("reservationSearch");
+
+ window.editReservation=id=>{
+  const x=rows.find(z=>z.id===id);
+  if(!x)return;
+
+  modal("تعديل الحجز",`
+   <form id="editReservationForm">
+    ${field("الكتاب","erRecord","select",
+     records.map(r=>`<option value="${r.id}">${esc(r.title)}</option>`).join(""))}
+    ${field("المستفيد","erPatron","select",
+     patrons.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}
+    ${field("تاريخ الحجز","erDate","datetime-local",'required')}
+    ${field("تاريخ انتهاء الحجز","erExpiry","datetime-local")}
+    ${field("ملاحظات","erNotes","textarea")}
+    <button class="btn full">حفظ التعديلات</button>
+   </form>
+  `);
+
+  $("erRecord").value=x.record_id;
+  $("erPatron").value=x.patron_id;
+  $("erDate").value=x.reservation_date
+   ?new Date(x.reservation_date).toISOString().slice(0,16):"";
+  $("erExpiry").value=x.expiry_date
+   ?new Date(x.expiry_date).toISOString().slice(0,16):"";
+  $("erNotes").value=x.notes||"";
+
+  $("editReservationForm").onsubmit=async e=>{
+   e.preventDefault();
+   try{
+    const {error}=await sb.from("reservations").update({
+     record_id:$("erRecord").value,
+     patron_id:$("erPatron").value,
+     reservation_date:new Date($("erDate").value).toISOString(),
+     expiry_date:$("erExpiry").value
+      ?new Date($("erExpiry").value).toISOString():null,
+     notes:$("erNotes").value.trim()||null
+    }).eq("id",id).eq("library_id",libraryId);
+
+    if(error)throw error;
+
+    $("modal").classList.add("hidden");
+    await reservationsPage();
+    notify("تم تعديل الحجز بنجاح.");
+   }catch(e){
+    notify("تعذر تعديل الحجز: "+err(e));
+   }
+  };
+ };
+
+ window.cancelReservation=async id=>{
+  if(!confirm("هل تريدين إلغاء هذا الحجز؟ سيظل محفوظًا في سجل الحجوزات."))return;
+
+  try{
+   const {error}=await sb.from("reservations")
+    .update({reservation_status:"cancelled"})
+    .eq("id",id)
+    .eq("library_id",libraryId);
+
+   if(error)throw error;
+
+   await reservationsPage();
+   notify("تم إلغاء الحجز.");
+  }catch(e){
+   notify("تعذر إلغاء الحجز: "+err(e));
+  }
+ };
+
+ $("newReservation").onclick=()=>{
+  if(!records.length||!patrons.some(p=>p.status==="active")){
+   notify("لازم يكون فيه كتاب ومستفيد نشط على الأقل لإنشاء حجز.");
+   return;
+  }
+
+  modal("إنشاء حجز",`
+   <form id="resForm">
+    ${field("الكتاب","rsRecord","select",
+     records.map(r=>`<option value="${r.id}">${esc(r.title)}</option>`).join(""))}
+    ${field("المستفيد","rsPatron","select",
+     patrons.filter(p=>p.status==="active").map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}
+    ${field("تاريخ انتهاء الحجز","rsExpiry","date")}
+    <button class="btn full">حفظ الحجز</button>
+   </form>
+  `);
+
+  $("resForm").onsubmit=async e=>{
+   e.preventDefault();
+   try{
+    await rpc("create_reservation",{
+     p_library_id:libraryId,
+     p_record_id:$("rsRecord").value,
+     p_patron_id:$("rsPatron").value,
+     p_expiry_date:$("rsExpiry").value||null
+    });
+
+    $("modal").classList.add("hidden");
+    await reservationsPage();
+    notify("تم إنشاء الحجز.");
+   }catch(e){
+    notify("تعذر إنشاء الحجز: "+err(e));
+   }
+  };
+ };
+                                                                                                                                                                                                                 }
+
+ 
+
 async function finesPage(){
- const [rows,patrons]=await Promise.all([getRows("fines"),getRows("patrons")]);const pm=Object.fromEntries(patrons.map(x=>[x.id,x]));
- $("content").innerHTML=pageHead("الغرامات","تسجيل الغرامات ومتابعة المدفوعات.",'<button class="btn" id="newFine">＋ غرامة جديدة</button>')+`<div class="panel">${table(["المستفيد","المبلغ","السبب","تاريخ الإصدار","الحالة",""],rows.map(x=>`<tr><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc(x.fine_amount)} ج.م</td><td>${esc(x.reason)}</td><td>${esc((x.issued_at||"").slice(0,10))}</td><td><span class="pill ${x.fine_status==="paid"?"green":"red"}">${esc(x.fine_status)}</span></td><td>${x.fine_status==="unpaid"?`<button class="btn small" onclick="payFine('${x.id}')">تسجيل السداد</button>`:"—"}</td></tr>`))}</div>`;
- $("newFine").onclick=()=>{modal("تسجيل غرامة",`<form id="fineForm">${field("المستفيد","fnPatron","select",patrons.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}${field("المبلغ بالجنيه","fnAmount","number",'min="0.01" step="0.01"')}${field("السبب","fnReason")}<button class="btn full">حفظ الغرامة</button></form>`);$("fineForm").onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.from("fines").insert({library_id:libraryId,patron_id:$("fnPatron").value,fine_amount:Number($("fnAmount").value),reason:$("fnReason").value.trim(),fine_status:"unpaid"});if(error)throw error;$("modal").classList.add("hidden");await finesPage()}catch(e){notify(err(e))}}};
- window.payFine=async id=>{if(!confirm("تأكيد سداد الغرامة؟"))return;try{await rpc("pay_fine",{p_fine_id:id});await finesPage()}catch(e){notify(err(e))}};
+ const [rows,patronsAll,patrons]=await Promise.all([
+  getRows("fines"),
+  getRowsAll("patrons"),
+  getRows("patrons")
+ ]);
+
+ const pm=Object.fromEntries(patronsAll.map(x=>[x.id,x]));
+
+ $("content").innerHTML=pageHead(
+  "الغرامات",
+  "تسجيل الغرامات ومتابعة المدفوعات وتعديل المستحقات.",
+  '<button class="btn" id="newFine">＋ غرامة جديدة</button>'
+ )+`<div class="toolbar">
+ <input id="fineSearch" placeholder="ابحثي باسم المستفيد أو سبب الغرامة">
+ </div>
+ <div class="panel">${table(
+ ["المستفيد","المبلغ","السبب","تاريخ الإصدار","الحالة","الإجراءات"],
+ rows.map(x=>`<tr>
+ <td>${esc(pm[x.patron_id]?.full_name||"—")}</td>
+ <td>${Number(x.fine_amount).toFixed(2)} ج.م</td>
+ <td>${esc(x.reason||"—")}</td>
+ <td>${esc((x.issued_at||"").slice(0,10))}</td>
+ <td><span class="pill ${x.fine_status==="paid"?"green":"red"}">${esc(x.fine_status)}</span></td>
+ <td>
+ ${x.fine_status==="unpaid"?`
+ <button class="btn small secondary" onclick="editFine('${x.id}')">تعديل</button>
+ <button class="btn small" onclick="payFine('${x.id}')">تسجيل السداد</button>
+ <button class="btn small danger" onclick="archiveFine('${x.id}')">أرشفة</button>
+ `:"مدفوعة - محفوظة"}
+ </td>
+ </tr>`)
+ )}</div>`;
+
+ $("fineSearch").oninput=()=>filterTable("fineSearch");
+
+ window.editFine=id=>{
+  const x=rows.find(z=>z.id===id);
+  if(!x||x.fine_status!=="unpaid")return;
+
+  modal("تعديل الغرامة",`
+   <form id="editFineForm">
+    ${field("المبلغ بالجنيه","efAmount","number",'min="0.01" step="0.01" required')}
+    ${field("سبب الغرامة","efReason")}
+    ${field("ملاحظات","efNotes","textarea")}
+    <button class="btn full">حفظ التعديلات</button>
+   </form>
+  `);
+
+  $("efAmount").value=x.fine_amount;
+  $("efReason").value=x.reason||"";
+  $("efNotes").value=x.notes||"";
+
+  $("editFineForm").onsubmit=async e=>{
+   e.preventDefault();
+
+   const amount=Number($("efAmount").value);
+   if(!Number.isFinite(amount)||amount<=0){
+    notify("أدخلي مبلغًا صحيحًا أكبر من صفر.");
+    return;
+   }
+
+   try{
+    const {error}=await sb.from("fines").update({
+     fine_amount:amount,
+     reason:$("efReason").value.trim(),
+     notes:$("efNotes").value.trim()||null
+    }).eq("id",id)
+     .eq("library_id",libraryId)
+     .eq("fine_status","unpaid");
+
+    if(error)throw error;
+
+    $("modal").classList.add("hidden");
+    await finesPage();
+    notify("تم تعديل الغرامة.");
+   }catch(e){
+    notify("تعذر تعديل الغرامة: "+err(e));
+   }
+  };
+ };
+
+ window.archiveFine=async id=>{
+  const x=rows.find(z=>z.id===id);
+  if(!x||x.fine_status!=="unpaid"){
+   notify("لا يمكن أرشفة غرامة مدفوعة.");
+   return;
+  }
+  await archiveRow("fines",id,"الغرامة غير المسددة");
+ };
+
+ $("newFine").onclick=()=>{
+  const activePatrons=patrons.filter(p=>p.status==="active");
+
+  if(!activePatrons.length){
+   notify("لا يوجد مستفيد نشط لإضافة غرامة.");
+   return;
+  }
+
+  modal("تسجيل غرامة",`
+   <form id="fineForm">
+    ${field("المستفيد","fnPatron","select",
+     activePatrons.map(p=>
+      `<option value="${p.id}">${esc(p.full_name)}</option>`
+     ).join(""))}
+    ${field("المبلغ بالجنيه","fnAmount","number",'min="0.01" step="0.01" required')}
+    ${field("السبب","fnReason")}
+    ${field("ملاحظات","fnNotes","textarea")}
+    <button class="btn full">حفظ الغرامة</button>
+   </form>
+  `);
+
+  $("fineForm").onsubmit=async e=>{
+   e.preventDefault();
+
+   const amount=Number($("fnAmount").value);
+   if(!Number.isFinite(amount)||amount<=0){
+    notify("أدخلي مبلغًا صحيحًا أكبر من صفر.");
+    return;
+   }
+
+   try{
+    const {error}=await sb.from("fines").insert({
+     library_id:libraryId,
+     patron_id:$("fnPatron").value,
+     fine_amount:amount,
+     reason:$("fnReason").value.trim(),
+     notes:$("fnNotes").value.trim()||null,
+     fine_status:"unpaid"
+    });
+
+    if(error)throw error;
+
+    $("modal").classList.add("hidden");
+    await finesPage();
+    notify("تم تسجيل الغرامة.");
+   }catch(e){
+    notify("تعذر تسجيل الغرامة: "+err(e));
+   }
+  };
+ };
+
+ window.payFine=async id=>{
+  if(!confirm("تأكيد تسجيل سداد الغرامة؟"))return;
+
+  try{
+   await rpc("pay_fine",{p_fine_id:id});
+   await finesPage();
+   notify("تم تسجيل السداد.");
+  }catch(e){
+   notify("تعذر تسجيل السداد: "+err(e));
+  }
+ };
 }
+
+
+ window.archiveFine=async id=>{
+  const x=rows.find(z=>z.id===id);
+  if(!x||x.fine_status!=="unpaid"){
+   notify("لا يمكن أرشفة غرامة مدفوعة.");
+   return;
+  }
+  await archiveRow("fines",id,"الغرامة غير المسددة");
+ };
+
+ $("newFine").onclick=()=>{
+  modal("تسجيل غرامة",`
+   <form id="fineForm">
+    ${field("المستفيد","fnPatron","select",
+     patrons.filter(p=>p.status==="active").map(p=>
+      `<option value="${p.id}">${esc(p.full_name)}</option>`
+     ).join(""))}
+    ${field("المبلغ بالجنيه","fnAmount","number",'min="0.01" step="0.01"')}
+    ${field("السبب","fnReason")}
+    ${field("ملاحظات","fnNotes","textarea")}
+    <button class="btn full">حفظ الغرامة</button>
+   </form>
+  `);
+
+  $("fineForm").onsubmit=async e=>{
+   e.preventDefault();
+
+   const amount=Number($("fnAmount").value);
+   if(!Number.isFinite(amount)||amount<=0){
+    notify("أدخلي مبلغًا صحيحًا أكبر من صفر.");
+    return;
+   }
+
+   try{
+    const {error}=await sb.from("fines").insert({
+     library_id:libraryId,
+     patron_id:$("fnPatron").value,
+     fine_amount:amount,
+     reason:$("fnReason").value.trim(),
+     notes:$("fnNotes").value.trim()||null,
+     fine_status:"unpaid"
+    });
+
+    if(error)throw error;
+
+    $("modal").classList.add("hidden");
+    await finesPage();
+    notify("تم تسجيل الغرامة.");
+   }catch(e){
+    notify("تعذر تسجيل الغرامة: "+err(e));
+   }
+  };
+ };
+
+ window.payFine=async id=>{
+  if(!confirm("تأكيد تسجيل سداد الغرامة؟"))return;
+
+  try{
+   await rpc("pay_fine",{p_fine_id:id});
+   await finesPage();
+   notify("تم تسجيل السداد.");
+  }catch(e){
+   notify("تعذر تسجيل السداد: "+err(e));
+  }
+ };
+ }
+  
 async function reportsPage(){
  const [b,i,p,l,r,f]=await Promise.all(["bibliographic_records","items","patrons","loans","reservations","fines"].map(t=>getRows(t)));
  const active=l.filter(x=>x.loan_status==="active"),overdue=active.filter(x=>x.due_date<new Date().toISOString().slice(0,10)),unpaid=f.filter(x=>x.fine_status==="unpaid");
