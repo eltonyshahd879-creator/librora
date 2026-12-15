@@ -71,7 +71,17 @@ function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>$
 function modal(title,body){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modal").classList.remove("hidden")}
 $("closeModal").onclick=()=>$("modal").classList.add("hidden");
 $("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")};
-function field(label,id,type="text",opts=""){return `<div class="field"><label>${label}</label>${type==="textarea"?`<textarea id="${id}"></textarea>`:type==="select"?`<select id="${id}">${opts}</select>`:`<input id="${id}" type="${type}" ${opts}>`}`}
+function field(label,id,type="text",opts=""){
+    return `<div class="field">
+        <label>${label}</label>
+        ${type==="textarea"
+            ? `<textarea id="${id}"></textarea>`
+            : type==="select"
+                ? `<select id="${id}">${opts}</select>`
+                : `<input id="${id}" type="${type}" ${opts}>`
+        }
+    </div>`;
+}
 function bindNav(){document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{page=b.dataset.page;document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));$("side").classList.remove("open");showPage(page)})}
 async function showPage(p){
  page=p;bindNav();$("content").innerHTML=`<div class="empty">جارٍ تحميل البيانات...</div>`;
