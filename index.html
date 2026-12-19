@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Librora | نظام إدارة المكتبات</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" href="./icon.png">
+<meta name="theme-color" content="#172b46">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--navy:#172b46;--navy2:#203b5c;--teal:#19a995;--teal2:#e8f7f4;--bg:#f3f6fa;--white:#fff;--ink:#233247;--muted:#718096;--line:#e3eaf1;--red:#c2413a;--amber:#b7791f;--green:#16845d;--shadow:0 8px 26px #18324d0b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,Arial,sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}.hidden{display:none!important}
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#13253d,#24536a)}.auth-card{background:white;border-radius:20px;padding:28px;width:min(100%,460px);box-shadow:0 24px 70px #07162655}.brand{display:flex;gap:12px;align-items:center}
+.logo{width:46px;height:46px;border-radius:14px;background:var(--teal);display:grid;place-items:center;color:white;font-weight:bold;font-size:25px;overflow:hidden;flex-shrink:0}
+.logo img,.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.brand b{font-size:23px;color:var(--navy)}.brand small{display:block;color:var(--muted);margin-top:4px}.auth h1{font-size:20px;margin:24px 0 7px}.hint,.muted{font-size:13px;line-height:1.8;color:var(--muted)}.field{display:grid;gap:7px;margin:12px 0}.field label{font-size:13px;font-weight:bold}.field input,.field select,.field textarea{width:100%;padding:11px 12px;border:1px solid #d5dfe9;border-radius:9px;background:white;min-height:43px;color:var(--ink)}.field textarea{min-height:75px}.btn{border:0;border-radius:9px;padding:11px 15px;font-weight:bold;background:var(--teal);color:white}.btn:hover{filter:brightness(.96)}.btn:disabled{opacity:.6;cursor:wait}.btn.secondary{background:#edf2f7;color:#35485f}.btn.danger{background:#fff0ef;color:var(--red)}.btn.small{padding:7px 10px;font-size:12px}.full{width:100%;margin-top:8px}.link{border:0;background:none;color:#078b7b;padding:10px 0}.msg{font-size:13px;line-height:1.8;margin-top:12px;color:var(--red);white-space:pre-wrap}.msg.ok{color:var(--green)}
+.app{display:flex;min-height:100vh}.side{width:250px;background:var(--navy);color:white;padding:20px 15px;display:flex;flex-direction:column;gap:23px;flex-shrink:0}.side .brand{padding:0 7px 18px;border-bottom:1px solid #ffffff22}.side .brand b{color:white}.side .brand small{color:#b8c7d8}.nav-label{font-size:11px;color:#91a6bd;padding:0 12px;margin-bottom:6px}.nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#d6e0eb;text-align:right;padding:12px;border-radius:9px;font-size:13px}.nav button:hover,.nav button.active{background:#ffffff1c;color:white}.side-foot{margin-top:auto;color:#93a8bf;font-size:11px;padding:10px}
+.main{flex:1;min-width:0}.top{height:70px;background:white;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 25px;position:sticky;top:0;z-index:3}.top small{color:var(--muted)}.top-left,.top-right{display:flex;align-items:center;gap:12px}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--teal2);color:#087f70;display:grid;place-items:center;font-weight:bold;overflow:hidden;flex-shrink:0}
+.content{padding:25px;max-width:1450px;margin:auto}.mobile{display:none}.welcome{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}.welcome h1{font-size:23px;margin:0 0 7px}.welcome p{margin:0;color:var(--muted);font-size:13px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}.stat,.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:var(--shadow)}.stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}.stat-icon{width:36px;height:36px;border-radius:11px;background:var(--teal2);display:grid;place-items:center;font-size:18px}.stat b{display:block;font-size:27px;margin-top:12px;color:var(--navy)}.panel{margin-bottom:15px}.panel-head,.page-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.panel h2{font-size:16px;margin:0}.page-head h1{font-size:22px;margin:0}.subtle{font-size:12px;color:var(--muted)}.grid2{display:grid;grid-template-columns:1.2fr 1fr;gap:15px}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line);font-size:12px;white-space:nowrap}th{background:#f8fafc;color:#738195;font-weight:bold}td{color:#34465b}.pill{display:inline-block;padding:5px 9px;border-radius:30px;background:#edf2f7;color:#586b80;font-size:11px}.pill.green{background:#e8f7ef;color:#16845d}.pill.red{background:#fff0ef;color:#bd3d36}.pill.amber{background:#fff6e5;color:#9b6814}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:13px}.toolbar input,.toolbar select{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:white;min-height:38px}.toolbar input{min-width:200px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}.form-grid .wide{grid-column:1/-1}.empty{text-align:center;padding:30px;color:var(--muted);font-size:13px}.notice{background:#f1f7fb;border:1px solid #dceaf3;padding:12px;border-radius:9px;color:#4e6479;font-size:12px;line-height:1.8;margin:10px 0}.actions{display:flex;gap:6px}.modal{position:fixed;inset:0;background:#0c1c2d77;display:grid;place-items:center;padding:15px;z-index:10}.modal-box{background:white;border-radius:16px;width:min(760px,100%);max-height:90vh;overflow:auto;padding:20px}.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.modal-head h2{margin:0;font-size:18px}.x{border:0;background:#edf2f7;border-radius:8px;padding:7px 11px}
+
+/* Toast notifications */
+.toast-wrap{position:fixed;bottom:20px;left:20px;z-index:99;display:grid;gap:8px;max-width:360px}
+.toast{background:var(--navy);color:white;padding:12px 16px;border-radius:10px;font-size:13px;box-shadow:0 10px 28px #0c1c2d33;animation:fadeIn .2s ease}
+.toast.ok{background:var(--green)}
+.toast.err{background:var(--red)}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* Print header (hidden on screen) */
+.print-header{display:none;align-items:center;justify-content:space-between;border-bottom:2px solid var(--navy);padding-bottom:12px;margin-bottom:18px}
+.print-header .ph-brand{display:flex;align-items:center;gap:12px}
+.print-header img{width:48px;height:48px;border-radius:10px;object-fit:cover}
+.print-header h1{margin:0;font-size:20px;color:var(--navy)}
+.print-header p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+
+@media(max-width:1000px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}}
+@media(max-width:700px){.side{position:fixed;right:-265px;top:0;bottom:0;z-index:8;transition:right .2s}.side.open{right:0}.mobile{display:inline-block}.top{padding:0 12px;height:62px}.content{padding:15px}.cards{gap:8px}.stat{padding:12px}.stat b{font-size:22px}.welcome h1{font-size:19px}.form-grid{grid-template-columns:1fr}.form-grid .wide{grid-column:auto}.top .account{display:none}}
+
+/* Clean Print Styles */
+@media print{
+  body{background:white!important;color:#000!important}
+  .side,.top,.page-head .btn,.toolbar,.no-print,.toast-wrap,.modal{display:none!important}
+  .content{padding:0!important;max-width:100%!important}
+  .print-header{display:flex!important}
+  .panel,.stat{box-shadow:none!important;border:1px solid #d5dfe9!important;break-inside:avoid}
+  .cards{grid-template-columns:repeat(4,1fr)!important;gap:10px!important}
+  .grid2{grid-template-columns:1fr 1fr!important}
+  table{min-width:0!important}
+  th,td{padding:8px 6px!important;font-size:11px!important}
+  .table-wrap{overflow:visible!important}
+}
+</style>
+</head>
+<body>
+<section id="auth" class="auth"><div class="auth-card">
+<div class="brand"><div class="logo"><img src="./icon.png" alt="Librora" onerror="this.remove();this.parentNode.textContent='L'"></div><div><b>Librora</b><small>منصة إدارة المكتبات</small></div></div>
+<div id="loginView"><h1>تسجيل الدخول</h1><p class="hint">ادخلي إلى حسابك لإدارة مكتبتك.</p>
+<form id="loginForm"><div class="field"><label>البريد الإلكتروني</label><input id="loginEmail" type="email" required autocomplete="username"></div><div class="field"><label>كلمة المرور</label><input id="loginPass" type="password" required autocomplete="current-password"></div><button class="btn full">تسجيل الدخول</button></form>
+<button type="button" class="btn secondary full" id="googleLogin">🌐 المتابعة باستخدام Google</button>
+<div><button class="link" id="toSignup">إنشاء حساب جديد</button>　<button class="link" id="toForgot">نسيت كلمة المرور؟</button></div></div>
+<div id="signupView" class="hidden"><h1>إنشاء حساب</h1><form id="signupForm"><div class="field"><label>الاسم</label><input id="suName" required></div><div class="field"><label>البريد الإلكتروني</label><input id="suEmail" type="email" required></div><div class="field"><label>كلمة المرور (8 أحرف على الأقل)</label><input id="suPass" type="password" minlength="8" required></div><div class="field"><label>نوع الحساب</label><select id="suKind"><option value="owner">إنشاء مكتبة جديدة</option><option value="join">الانضمام بكود دعوة</option></select></div><div id="suOwner"><div class="field"><label>اسم المكتبة</label><input id="suLibrary"></div><div class="field"><label>نوع المكتبة</label><select id="suType"><option value="public">عامة</option><option value="school">مدرسية</option><option value="university">جامعية</option><option value="special">متخصصة</option><option value="private">خاصة</option></select></div></div><div id="suJoin" class="hidden"><div class="field"><label>كود الدعوة</label><input id="suInvite"></div></div><button class="btn full">إنشاء الحساب</button></form><button class="link" id="backLogin1">العودة للدخول</button></div>
+<div id="forgotView" class="hidden"><h1>استعادة كلمة المرور</h1><form id="forgotForm"><div class="field"><label>البريد الإلكتروني</label><input id="forgotEmail" type="email" required></div><button class="btn full">إرسال رابط الاستعادة</button></form><button class="link" id="backLogin2">العودة للدخول</button></div>
+<div id="authMsg" class="msg" role="status"></div><div class="notice">إذا كان تأكيد البريد الإلكتروني مفعّلًا، افتحي رسالة التأكيد أولًا ثم سجّلي الدخول.</div></div></section>
+
+<section id="app" class="app hidden">
+<aside class="side" id="side">
+<div class="brand"><div class="logo"><img src="./icon.png" alt="Librora" onerror="this.remove();this.parentNode.textContent='L'"></div><div><b>Librora</b><small>نظام إدارة المكتبات</small></div></div>
+<div><div class="nav-label">القائمة الرئيسية</div><nav class="nav">
+<button data-page="dashboard" class="active">▦　لوحة التحكم</button><button data-page="books">📚　الكتب والفهرسة</button><button data-page="patrons">♙　المستفيدون</button><button data-page="loans">⇄　الإعارة والإرجاع</button><button data-page="reservations">◷　الحجوزات</button><button data-page="fines">◈　الغرامات</button></nav></div>
+<div><div class="nav-label">الإدارة</div><nav class="nav"><button data-page="reports">▥　التقارير والإحصائيات</button><button data-page="settings">⚙　إعدادات المكتبة</button></nav></div><div class="side-foot">Librora · نظام إدارة المكتبات<br>© 2026</div></aside>
+<main class="main">
+<header class="top"><div class="top-left"><button id="menuBtn" class="btn secondary mobile">☰</button><b id="libraryNameTop">مساحة العمل</b></div><div class="top-right"><div class="avatar"><img src="./icon.png" alt="L" onerror="this.remove();this.parentNode.textContent='L'"></div><div class="account"><b id="userEmail"></b><br><small id="userRole"></small></div><button id="logout" class="btn secondary small">خروج</button></div></header>
+<div class="content" id="content"><div class="empty">جارٍ تحميل مساحة العمل...</div></div>
+</main></section>
+
+<div id="modal" class="modal hidden"><div class="modal-box"><div class="modal-head"><h2 id="modalTitle"></h2><button class="x" id="closeModal">✕</button></div><div id="modalBody"></div></div></div>
+<div id="toastWrap" class="toast-wrap"></div>
+
+<script>
+const SUPABASE_URL="https://pumwktmmajngtudljsmy.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_kZbeuk4VXX88-tM0erBYlA_VzH_pxVJ";
+const SITE_URL="https://eltonyshahd879-creator.github.io/librora/";
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+let user=null,libraryId=null,role=null,library=null,page="dashboard",cache={};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const err=e=>e?.message||String(e);
+const typeLabel=t=>({book:"كتاب",journal:"دورية",thesis:"رسالة جامعية",other:"أخرى"}[t]||t||"أخرى");
+const DEWEY_FULL = [
+  ["000","المعارف العامة والحاسوب والمعلومات"],
+  ["010","الببليوجرافيات والفهارس"],
+  ["020","علوم المكتبات والمعلومات"],
+  ["030","الموسوعات ودوائر المعارف العامة"],
+  ["040","غير مخصص حاليًا"],
+  ["050","الدوريات والمسلسلات العامة"],
+  ["060","المنظمات العامة والمتاحف"],
+  ["070","الإعلام والصحافة والنشر"],
+  ["080","المجموعات العامة"],
+  ["090","المخطوطات والكتب النادرة"],
+  ["100","الفلسفة وعلم النفس"],
+  ["110","الميتافيزيقا (ما وراء الطبيعة)"],
+  ["120","نظرية المعرفة والسببية والإنسان"],
+  ["130","الظواهر الخارقة وعلم النفس الفائق"],
+  ["140","المدارس والمذاهب الفلسفية الخاصة"],
+  ["150","علم النفس"],
+  ["160","المنطق"],
+  ["170","الأخلاق (الفلسفة الأخلاقية)"],
+  ["180","الفلسفة القديمة والوسيطة والشرقية"],
+  ["190","الفلسفة الغربية الحديثة"],
+  ["200","الديانات"],
+  ["210","فلسفة الدين ونظريته"],
+  ["220","الكتاب المقدس"],
+  ["230","المسيحية واللاهوت المسيحي"],
+  ["240","الأخلاق والتعبد المسيحي"],
+  ["250","الكنائس والمنظمات الدينية المسيحية"],
+  ["260","اللاهوت الاجتماعي والكنسي"],
+  ["270","تاريخ الكنيسة المسيحية"],
+  ["280","الطوائف والمذاهب المسيحية"],
+  ["290","الديانات الأخرى (تشمل الدين الإسلامي 297 في الطبعة الأصلية)"],
+  ["297","الدين الإسلامي وعلومه"],
+  ["300","العلوم الاجتماعية"],
+  ["310","الإحصاءات العامة"],
+  ["320","العلوم السياسية"],
+  ["330","الاقتصاد"],
+  ["340","القانون"],
+  ["350","الإدارة العامة والعلوم العسكرية"],
+  ["360","المشكلات والخدمات الاجتماعية"],
+  ["370","التربية والتعليم"],
+  ["380","التجارة والاتصالات والنقل"],
+  ["390","العادات والتقاليد والفولكلور"],
+  ["400","اللغات"],
+  ["410","اللغويات وعلم اللغة العام"],
+  ["420","اللغة الإنجليزية والإنجليزية القديمة"],
+  ["430","اللغة الألمانية واللغات الجرمانية"],
+  ["440","اللغة الفرنسية واللغات الرومانسية"],
+  ["450","اللغة الإيطالية والرومانية"],
+  ["460","اللغة الإسبانية والبرتغالية"],
+  ["470","اللغة اللاتينية والإيطالية القديمة"],
+  ["480","اللغة اليونانية الكلاسيكية والحديثة"],
+  ["490","اللغات الأخرى"],
+  ["492.7","اللغة العربية"],
+  ["500","العلوم البحتة والطبيعية والرياضيات"],
+  ["510","الرياضيات"],
+  ["520","علم الفلك والعلوم المرتبطة به"],
+  ["530","الفيزياء"],
+  ["540","الكيمياء والعلوم المرتبطة بها"],
+  ["550","علوم الأرض والجيولوجيا"],
+  ["560","علم الحفريات"],
+  ["570","علوم الحياة (الأحياء)"],
+  ["580","علم النبات"],
+  ["590","علم الحيوان"],
+  ["600","التكنولوجيا والعلوم التطبيقية"],
+  ["610","الطب والصحة"],
+  ["620","الهندسة والعمليات المرتبطة بها"],
+  ["630","الزراعة والتقنيات المرتبطة بها"],
+  ["640","الاقتصاد المنزلي وإدارة الأسرة"],
+  ["650","الإدارة وخدمات الأعمال"],
+  ["660","الهندسة الكيميائية والتقنيات المرتبطة"],
+  ["670","الصناعات التحويلية والتصنيع"],
+  ["680","صناعة المنتجات للاستخدامات الخاصة"],
+  ["690","المباني والإنشاءات"],
+  ["700","الفنون والرياضة والترفيه"],
+  ["710","تخطيط المدن وفنون المناظر الطبيعية"],
+  ["720","العمارة"],
+  ["730","الفنون التشكيلية والنحت"],
+  ["740","الرسم والفنون الزخرفية"],
+  ["750","التصوير الزيتي واللوحات"],
+  ["760","الفنون الجرافيكية والطباعة"],
+  ["770","التصوير الفوتوغرافي وفنون الحاسوب"],
+  ["780","الموسيقى"],
+  ["790","الفنون الاستعراضية والرياضة والترفيه"],
+  ["800","الآداب والبلاغة"],
+  ["810","الأدب الأمريكي باللغة الإنجليزية"],
+  ["820","الأدب الإنجليزي والأدب الإنجليزي القديم"],
+  ["830","الأدب الألماني"],
+  ["840","الأدب الفرنسي"],
+  ["850","الأدب الإيطالي"],
+  ["860","الأدب الإسباني والبرتغالي"],
+  ["870","الأدب اللاتيني"],
+  ["880","الأدب اليوناني الكلاسيكي"],
+  ["890","آداب اللغات الأخرى"],
+  ["892.7","الأدب العربي"],
+  ["900","التاريخ والجغرافيا والتراجم"],
+  ["910","الجغرافيا والرحلات"],
+  ["920","التراجم والأنساب والشارات"],
+  ["930","تاريخ العالم القديم"],
+  ["940","تاريخ أوروبا"],
+  ["950","تاريخ آسيا"],
+  ["960","تاريخ إفريقيا"],
+  ["962","تاريخ مصر"],
+  ["970","تاريخ أمريكا الشمالية"],
+  ["980","تاريخ أمريكا الجنوبية"],
+  ["990","تاريخ أجزاء أخرى من العالم"]
+];
+
+function authView(v){["loginView","signupView","forgotView"].forEach(id=>$(id).classList.toggle("hidden",id!==v));$("authMsg").textContent=""}
+function authMessage(t,ok=false){$("authMsg").textContent=t;$("authMsg").className="msg"+(ok?" ok":"")}
+function notify(t,type="ok"){
+ const wrap=$("toastWrap");
+ const el=document.createElement("div");
+ el.className="toast "+(type==="err"?"err":"ok");
+ el.textContent=t;
+ wrap.appendChild(el);
+ setTimeout(()=>el.remove(),3800);
+}
+async function rpc(name,args){const {data,error}=await sb.rpc(name,args);if(error)throw error;return data}
+async function getRows(table,select="*"){const {data,error}=await sb.from(table).select(select).eq("library_id",libraryId).order("created_at",{ascending:false}).limit(250);if(error)throw error;return data||[]}
+async function loadWorkspace(){
+ const {data:m,error:me}=await sb.from("library_memberships").select("library_id,role,status").eq("user_id",user.id).eq("status","active");if(me)throw me;
+ if(!m?.length){
+  const md=user.user_metadata||{};
+  if(md.librora_setup_kind==="owner"&&md.librora_library_name){await rpc("create_library_for_current_user",{p_name:md.librora_library_name,p_library_type:md.librora_library_type||"public",p_description:md.librora_library_description||null});await sb.auth.updateUser({data:{librora_setup_kind:null,librora_library_name:null,librora_library_type:null,librora_library_description:null}});return loadWorkspace()}
+  if(md.librora_setup_kind==="join"&&md.librora_invite_code){await rpc("accept_library_invite",{p_code:md.librora_invite_code});await sb.auth.updateUser({data:{librora_setup_kind:null,librora_invite_code:null}});return loadWorkspace()}
+  $("content").innerHTML=`<div class="panel"><h2>إعداد المكتبة</h2><p class="muted">حسابك لا يرتبط بمكتبة نشطة. أنشئي مكتبة أو استخدمي كود دعوة.</p><div class="field"><label>اسم المكتبة</label><input id="newLibName"></div><div class="field"><label>النوع</label><select id="newLibType"><option value="public">عامة</option><option value="school">مدرسية</option><option value="university">جامعية</option><option value="special">متخصصة</option><option value="private">خاصة</option></select></div><button class="btn" id="createLib">إنشاء المكتبة</button><hr><div class="field"><label>كود الدعوة</label><input id="joinCode"></div><button class="btn secondary" id="joinLib">الانضمام لمكتبة</button></div>`;
+  $("createLib").onclick=async()=>{try{await rpc("create_library_for_current_user",{p_name:$("newLibName").value.trim(),p_library_type:$("newLibType").value,p_description:null});await loadWorkspace()}catch(e){notify(err(e),"err")}};
+  $("joinLib").onclick=async()=>{try{await rpc("accept_library_invite",{p_code:$("joinCode").value.trim()});await loadWorkspace()}catch(e){notify(err(e),"err")}};
+  return;
+ }
+ libraryId=m[0].library_id;role=m[0].role;
+ const {data:l,error:le}=await sb.from("libraries").select("*").eq("id",libraryId).maybeSingle();if(le)throw le;library=l;
+ $("libraryNameTop").textContent=library?.name||"مكتبتي";$("userEmail").textContent=user.email||"";$("userRole").textContent=role||"عضو";
+ await showPage(page);
+}
+function pageHead(title,desc,button=""){return `<div class="page-head"><div><h1>${title}</h1><div class="subtle">${desc||""}</div></div>${button}</div>`}
+function stat(label,value,icon){return `<div class="stat"><div class="stat-top"><span>${label}</span><span class="stat-icon">${icon}</span></div><b>${value}</b><small class="subtle">وفق البيانات المسجلة</small></div>`}
+function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.length?rows.join(""):`<tr><td colspan="${headers.length}" class="empty">لا توجد بيانات مسجلة حتى الآن</td></tr>`}</tbody></table></div>`}
+function modal(title,body){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modal").classList.remove("hidden")}
+$("closeModal").onclick=()=>$("modal").classList.add("hidden");
+$("modal").onclick=e=>{if(e.target===$("modal"))$("modal").classList.add("hidden")};
+function field(label,id,type="text",opts=""){return `<div class="field"><label>${label}</label>${type==="textarea"?`<textarea id="${id}"></textarea>`:type==="select"?`<select id="${id}">${opts}</select>`:`<input id="${id}" type="${type}" ${opts}>`}`}
+function bindNav(){document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>{page=b.dataset.page;document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));$("side").classList.remove("open");showPage(page)})}
+async function showPage(p){
+ page=p;bindNav();$("content").innerHTML=`<div class="empty">جارٍ تحميل البيانات...</div>`;
+ try{
+  if(p==="dashboard")return await dashboard();
+  if(p==="books")return await booksPage();
+  if(p==="patrons")return await patronsPage();
+  if(p==="loans")return await loansPage();
+  if(p==="reservations")return await reservationsPage();
+  if(p==="fines")return await finesPage();
+  if(p==="reports")return await reportsPage();
+  if(p==="settings")return await settingsPage();
+ }catch(e){$("content").innerHTML=`<div class="panel"><b>تعذر تحميل القسم</b><p class="msg">${esc(err(e))}</p><button class="btn secondary" onclick="showPage('${p}')">إعادة المحاولة</button></div>`}
+}
+async function dashboard(){
+ const [b,i,p,l,r,f]=await Promise.all(["bibliographic_records","items","patrons","loans","reservations","fines"].map(t=>getRows(t,"id")));
+ const [active,unpaid]=await Promise.all([sb.from("loans").select("id",{count:"exact",head:true}).eq("library_id",libraryId).eq("loan_status","active"),sb.from("fines").select("id",{count:"exact",head:true}).eq("library_id",libraryId).eq("fine_status","unpaid")]);
+ $("content").innerHTML=`<div class="welcome"><div><h1>مرحبًا بك في ${esc(library?.name||"Librora")} 👋</h1><p>ملخص إدارة المكتبة ونشاطها.</p></div><span class="pill green">النظام متصل</span></div><div class="cards">${stat("عناوين الكتب",b.length,"📚")}${stat("النسخ",i.length,"▤")}${stat("المستفيدون",p.length,"♙")}${stat("الإعارات النشطة",active.count??0,"⇄")}${stat("الحجوزات",r.length,"◷")}${stat("الغرامات",unpaid.count??0,"◈")}</div><div class="panel"><h2>الوصول السريع</h2><div class="toolbar" style="margin-top:14px"><button class="btn" onclick="showPage('books')">إدارة الكتب</button><button class="btn secondary" onclick="showPage('patrons')">المستفيدون</button><button class="btn secondary" onclick="showPage('loans')">تسجيل إعارة</button><button class="btn secondary" onclick="showPage('reports')">التقارير</button></div></div>`;
+}
+async function booksPage(){
+ const rows=await getRows("bibliographic_records");
+ const [authors,subjects,schemes,items]=await Promise.all([sb.from("authors").select("id,authorized_name").order("authorized_name").limit(500),sb.from("subjects").select("id,preferred_term").order("preferred_term").limit(500),sb.from("classification_schemes").select("id,name,abbreviation").order("name"),getRows("items")]);
+ if(authors.error)throw authors.error;if(subjects.error)throw subjects.error;if(schemes.error)throw schemes.error;
+ cache={...cache,authors:authors.data||[],subjects:subjects.data||[],schemes:schemes.data||[],items};
+ const btn=`<button class="btn" id="addBook">＋ إضافة كتاب</button>`;
+ $("content").innerHTML=pageHead("الكتب والفهرسة","تسجيل البيانات الببليوجرافية والنسخ وربط المؤلفين والموضوعات والتصنيف.",btn)+`<div class="toolbar"><input id="bookSearch" placeholder="ابحثي بالعنوان أو ISBN أو رقم التسجيل"><select id="bookType"><option value="">كل الأنواع</option><option value="book">كتاب</option><option value="journal">دورية</option><option value="thesis">رسالة جامعية</option><option value="other">أخرى</option></select></div><div class="panel">${table(["رقم التسجيل","العنوان","النوع","سنة النشر","النسخ","حالة الفهرسة",""],rows.map(x=>{const n=items.filter(i=>i.record_id===x.id).length;return `<tr data-type="${esc(x.record_type||"")}"><td>${esc(x.record_number)}</td><td><b>${esc(x.title)}</b><div class="subtle">${esc(x.isbn||"")}</div></td><td>${esc(typeLabel(x.record_type))}</td><td>${esc(x.publication_year||"—")}</td><td>${n}</td><td><span class="pill">${esc(x.cataloging_status)}</span></td><td><button class="btn small secondary" onclick="editBook('${x.id}')">تعديل</button> <button class="btn small" onclick="addCopy('${x.id}')">＋ نسخة</button></td></tr>`}))}</div>`;
+ $("addBook").onclick=()=>bookForm();
+ $("bookSearch").oninput=filterBooks;
+ $("bookType").onchange=filterBooks;
+ window.editBook=id=>{const x=rows.find(z=>z.id===id);bookForm(x)};
+ window.addCopy=id=>copyForm(id);
+}
+function filterBooks(){
+ const q=($("bookSearch")?.value||"").toLowerCase().trim();
+ const t=$("bookType")?.value||"";
+ document.querySelectorAll("#content tbody tr").forEach(r=>{
+  const matchText=!q||r.innerText.toLowerCase().includes(q);
+  const matchType=!t||r.dataset.type===t;
+  r.style.display=(matchText&&matchType)?"":"none";
+ });
+}
+function filterTable(id){const q=$(id).value.toLowerCase();document.querySelectorAll("#content tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")}
+function bookForm(x={}){
+ const authorOpts=(cache.authors||[]).map(a=>`<option value="${a.id}">${esc(a.authorized_name)}</option>`).join("");
+ const subjOpts=(cache.subjects||[]).map(a=>`<option value="${a.id}">${esc(a.preferred_term)}</option>`).join("");
+ const schemeOpts=(cache.schemes||[]).map(a=>`<option value="${a.id}">${esc(a.name)} ${esc(a.abbreviation||"")}</option>`).join("");
+ modal(x.id?"تعديل بيانات الكتاب":"إضافة كتاب",`<form id="bookForm"><div class="form-grid">
+ ${field("عنوان الكتاب *","bkTitle")} ${field("العنوان الفرعي","bkSubtitle")}
+ ${field("نوع المادة","bkType","select",'<option value="book">كتاب</option><option value="journal">دورية</option><option value="thesis">رسالة جامعية</option><option value="other">أخرى</option>')}
+ ${field("الطبعة","bkEdition")} ${field("سنة النشر","bkYear")} ${field("اللغة (مثال ar)","bkLang")}
+ ${field("ISBN","bkIsbn")} ${field("ISSN","bkIssn")} ${field("الناشر","bkPublisher")}
+ ${field("الوصف المادي","bkPhysical")} ${field("المستخلص","bkAbstract","textarea")}
+ <div class="field wide"><label>المؤلفون</label><select id="bkAuthors" multiple size="5">${authorOpts}</select><small class="subtle">يمكن اختيار أكثر من مؤلف. على الهاتف اضغطي على كل اسم لاختياره أو إلغاء اختياره.</small></div>
+ <div class="field wide"><label>إضافة مؤلف جديد</label><div class="toolbar"><input id="newAuthorName" placeholder="اكتبي اسم المؤلف الجديد"><button type="button" class="btn secondary" id="addAuthorBtn">＋ إضافة المؤلف</button></div><small id="authorMsg" class="subtle">اكتبي الاسم ثم اضغطي إضافة المؤلف.</small></div>
+ <div class="field wide"><label>رؤوس الموضوعات</label><select id="bkSubjects" multiple size="4">${subjOpts}</select></div>
+ <div class="field wide"><label>إضافة رأس موضوع جديد</label><div class="toolbar"><input id="newSubjectName" placeholder="اكتبي رأس الموضوع الجديد"><button type="button" class="btn secondary" id="addSubjectBtn">＋ إضافة الموضوع</button></div><small id="subjectMsg" class="subtle">اكتبي المصطلح ثم اضغطي إضافة الموضوع.</small></div>
+ <div id="thesisFields" class="form-grid wide hidden">
+  ${field("الجامعة","thUniversity")}${field("الكلية","thFaculty")}${field("القسم العلمي","thDept")}${field("الدرجة العلمية","thDegree","select",'<option value="ماجستير">ماجستير</option><option value="دكتوراه">دكتوراه</option>')}${field("المشرف","thAdvisor")}
+ </div>
+ <div id="journalFields" class="form-grid wide hidden">
+  ${field("رقم المجلد","jnVolume")}${field("رقم العدد","jnIssue")}${field("دورية الصدور","jnFreq")}
+ </div>
+ ${field("خطة التصنيف","bkScheme","select",`<option value="">بدون</option>${schemeOpts}`)}
+ <div class="field"><label>مصطلح التصنيف</label><select id="bkTerm"><option value="">اختاري خطة التصنيف أولًا</option></select></div>
+ </div><button class="btn full" id="saveBookBtn">حفظ بيانات الكتاب</button></form>`);
+ $("bkTitle").value=x.title||"";$("bkSubtitle").value=x.subtitle||"";$("bkType").value=x.record_type||"book";$("bkEdition").value=x.edition||"";$("bkYear").value=x.publication_year||"";$("bkLang").value=x.language_code||"ar";$("bkIsbn").value=x.isbn||"";$("bkIssn").value=x.issn||"";$("bkPublisher").value=x.publisher_name||"";$("bkPhysical").value=x.physical_description||"";$("bkAbstract").value=x.abstract||"";
+ $("addSubjectBtn").onclick=async()=>{
+  const term=$("newSubjectName").value.trim(),msg=$("subjectMsg");
+  if(!term){msg.textContent="اكتبي رأس الموضوع أولًا.";return}
+  const existing=(cache.subjects||[]).find(s=>s.preferred_term.trim().toLocaleLowerCase()===term.toLocaleLowerCase());
+  if(existing){const opt=[...$("bkSubjects").options].find(o=>o.value===existing.id);if(opt)opt.selected=true;msg.textContent="الموضوع موجود بالفعل وتم اختياره.";return}
+  const btn=$("addSubjectBtn");btn.disabled=true;msg.textContent="جارٍ إضافة الموضوع...";
+  try{
+   const {data,error}=await sb.from("subjects").insert({preferred_term:term}).select("id,preferred_term").single();
+   if(error)throw error;
+   cache.subjects=cache.subjects||[];cache.subjects.push(data);
+   const option=document.createElement("option");option.value=data.id;option.textContent=data.preferred_term;option.selected=true;$("bkSubjects").appendChild(option);
+   $("newSubjectName").value="";msg.textContent="تمت إضافة الموضوع واختياره للكتاب.";
+  }catch(e){msg.textContent="تعذر إضافة الموضوع: "+err(e)}
+  finally{btn.disabled=false}
+ };
+ function toggleTypeFields(){
+  const t=$("bkType").value;
+  $("thesisFields").classList.toggle("hidden",t!=="thesis");
+  $("journalFields").classList.toggle("hidden",t!=="journal");
+ }
+ $("bkType").onchange=toggleTypeFields;
+ toggleTypeFields();
+ $("addAuthorBtn").onclick=async()=>{
+  const name=$("newAuthorName").value.trim(),msg=$("authorMsg");
+  if(!name){msg.textContent="اكتبي اسم المؤلف أولًا.";return}
+  const existing=(cache.authors||[]).find(a=>a.authorized_name.trim().toLocaleLowerCase()===name.toLocaleLowerCase());
+  if(existing){const opt=[...$("bkAuthors").options].find(o=>o.value===existing.id);if(opt)opt.selected=true;msg.textContent="المؤلف موجود بالفعل وتم اختياره.";return}
+  const btn=$("addAuthorBtn");btn.disabled=true;msg.textContent="جارٍ إضافة المؤلف...";
+  try{
+   const {data,error}=await sb.from("authors").insert({authorized_name:name}).select("id,authorized_name").single();
+   if(error)throw error;
+   cache.authors=cache.authors||[];cache.authors.push(data);
+   const option=document.createElement("option");option.value=data.id;option.textContent=data.authorized_name;option.selected=true;$("bkAuthors").appendChild(option);
+   $("newAuthorName").value="";msg.textContent="تمت إضافة المؤلف واختياره للكتاب.";
+  }catch(e){msg.textContent="تعذرت إضافة المؤلف: "+err(e)}
+  finally{btn.disabled=false}
+ };
+ $("bkScheme").onchange=async()=>{
+  const s=$("bkScheme").value;
+  if(!s){$("bkTerm").innerHTML='<option value="">بدون</option>';return}
+  $("bkTerm").innerHTML='<option value="">جارٍ التحميل...</option>';
+  const {data,error}=await sb.from("classification_terms").select("id,classification_number,caption").eq("scheme_id",s).order("classification_number").limit(500);
+  const rows=error?[]:(data||[]);
+  const existingNums=new Set(rows.map(t=>String(t.classification_number).trim()));
+  let html='<option value="">اختاري المصطلح</option>';
+  html+=rows.map(t=>`<option value="${t.id}">${esc(t.classification_number)} — ${esc(t.caption)}</option>`).join("");
+  const extra=DEWEY_FULL.filter(([num])=>!existingNums.has(num));
+  if(extra.length){
+   html+=`<optgroup label="أقسام ديوي العشري الكاملة (000–999)">`;
+   html+=extra.map(([num,cap])=>`<option value="dewey:${esc(num)}">${esc(num)} — ${esc(cap)}</option>`).join("");
+   html+=`</optgroup>`;
+  }
+  $("bkTerm").innerHTML=html;
+ };
+ $("bookForm").onsubmit=async e=>{
+  e.preventDefault();const save=$("saveBookBtn");save.disabled=true;save.textContent="جارٍ الحفظ...";
+  const extraLines=[];
+  if($("bkType").value==="thesis"){
+   const th=[["الجامعة",$("thUniversity").value.trim()],["الكلية",$("thFaculty").value.trim()],["القسم",$("thDept").value.trim()],["الدرجة",$("thDegree").value],["المشرف",$("thAdvisor").value.trim()]].filter(([,v])=>v);
+   if(th.length)extraLines.push("بيانات الرسالة: "+th.map(([k,v])=>`${k}: ${v}`).join(" | "));
+  }
+  if($("bkType").value==="journal"){
+   const jn=[["المجلد",$("jnVolume").value.trim()],["العدد",$("jnIssue").value.trim()],["الصدور",$("jnFreq").value.trim()]].filter(([,v])=>v);
+   if(jn.length)extraLines.push("بيانات الدورية: "+jn.map(([k,v])=>`${k}: ${v}`).join(" | "));
+  }
+  const baseAbstract=$("bkAbstract").value.trim();
+  const finalAbstract=[baseAbstract,...extraLines].filter(Boolean).join("\n")||null;
+  const payload={library_id:libraryId,title:$("bkTitle").value.trim(),subtitle:$("bkSubtitle").value.trim()||null,record_type:$("bkType").value,edition:$("bkEdition").value.trim()||null,publication_year:$("bkYear").value.trim()||null,language_code:$("bkLang").value.trim()||null,isbn:$("bkIsbn").value.trim()||null,issn:$("bkIssn").value.trim()||null,publisher_name:$("bkPublisher").value.trim()||null,physical_description:$("bkPhysical").value.trim()||null,abstract:finalAbstract,updated_at:new Date().toISOString()};
+  try{
+   let id;
+   if(x.id){const {error}=await sb.from("bibliographic_records").update(payload).eq("id",x.id).eq("library_id",libraryId);if(error)throw error;id=x.id}
+   else{payload.record_number="LIB-"+Date.now().toString().slice(-9);payload.cataloging_status="draft";payload.created_by=user.id;const {data,error}=await sb.from("bibliographic_records").insert(payload).select("id").single();if(error)throw error;id=data.id}
+   const selectedAuthors=[...new Set([...$("bkAuthors").selectedOptions].map(o=>o.value))];
+   const selectedSubjects=[...new Set([...$("bkSubjects").selectedOptions].map(o=>o.value))];
+   for(const aid of selectedAuthors)try{await rpc("add_record_author",{p_record_id:id,p_author_id:aid,p_responsibility_role:"author"})}catch(_){}
+   for(const sid of selectedSubjects)try{await rpc("add_record_subject",{p_record_id:id,p_subject_id:sid})}catch(_){}
+   let termVal=$("bkTerm").value;
+   if(termVal){
+    if(termVal.startsWith("dewey:")){
+     const num=termVal.replace("dewey:","");
+     const found=DEWEY_FULL.find(([n])=>n===num);
+     const cap=found?found[1]:num;
+     try{
+      const {data:newTerm}=await sb.from("classification_terms").insert({scheme_id:$("bkScheme").value,classification_number:num,caption:cap}).select("id").single();
+      if(newTerm?.id)termVal=newTerm.id;
+     }catch(_){termVal="";}
+    }
+    if(termVal&&!termVal.startsWith("dewey:"))try{await rpc("add_record_classification",{p_record_id:id,p_classification_term_id:termVal,p_is_primary:true})}catch(_){}
+   }
+   $("modal").classList.add("hidden");await booksPage();notify("تم حفظ بيانات الكتاب والمؤلفين بنجاح.");
+  }catch(er){notify("تعذر الحفظ: "+err(er),"err")}
+  finally{save.disabled=false;save.textContent="حفظ بيانات الكتاب"}
+ };
+}
+function copyForm(recordId){
+ modal("إضافة نسخة مادية",`<form id="copyForm"><div class="form-grid">${field("الباركود *","cpBarcode")}${field("رقم الاقتناء","cpAcc")}${field("الموقع","cpLocation")}${field("رقم الرف / التصنيف","cpShelf")}${field("تاريخ الاقتناء","cpDate","date")}${field("السعر","cpPrice","number")}</div><button class="btn full">حفظ النسخة</button></form>`);
+ $("cpBarcode").value="BAR-"+Date.now().toString().slice(-8);
+ $("copyForm").onsubmit=async e=>{e.preventDefault();const row={library_id:libraryId,record_id:recordId,barcode:$("cpBarcode").value.trim(),accession_number:$("cpAcc").value.trim()||null,location:$("cpLocation").value.trim()||null,shelf_mark:$("cpShelf").value.trim()||null,acquisition_date:$("cpDate").value||null,price:$("cpPrice").value?Number($("cpPrice").value):null,item_status:"available"};try{const {error}=await sb.from("items").insert(row);if(error)throw error;$("modal").classList.add("hidden");await booksPage();notify("تمت إضافة النسخة بنجاح")}catch(e){notify(err(e),"err")}};
+}
+async function patronsPage(){
+ const rows=await getRows("patrons");$("content").innerHTML=pageHead("المستفيدون","تسجيل بيانات الأعضاء ومتابعة حالة العضوية.",'<button class="btn" id="addPatron">＋ مستفيد جديد</button>')+`<div class="toolbar"><input id="patronSearch" placeholder="ابحثي بالاسم أو رقم العضوية أو الهاتف"></div><div class="panel">${table(["رقم العضوية","الاسم","البريد","الهاتف","النوع","الحالة",""],rows.map(x=>`<tr><td>${esc(x.patron_number)}</td><td><b>${esc(x.full_name)}</b></td><td>${esc(x.email||"—")}</td><td>${esc(x.phone||"—")}</td><td>${esc(x.patron_type)}</td><td><span class="pill ${x.status==="active"?"green":"amber"}">${esc(x.status)}</span></td><td><button class="btn small secondary" onclick="editPatron('${x.id}')">تعديل</button></td></tr>`))}</div>`;
+ $("addPatron").onclick=()=>patronForm();$("patronSearch").oninput=()=>filterTable("patronSearch");window.editPatron=id=>patronForm(rows.find(x=>x.id===id));
+}
+function patronForm(x={}){
+ modal(x.id?"تعديل مستفيد":"إضافة مستفيد",`<form id="patronForm"><div class="form-grid">${field("الاسم الكامل *","ptName")}${field("رقم العضوية *","ptNo")}${field("البريد الإلكتروني","ptEmail","email")}${field("الهاتف","ptPhone","tel")}${field("نوع المستفيد","ptType","select",'<option value="regular">عادي</option><option value="student">طالب</option><option value="faculty">هيئة تدريس</option><option value="staff">موظف</option><option value="child">طفل</option>')}${field("القسم","ptDept")}${field("بداية العضوية","ptStart","date")}${field("نهاية العضوية","ptEnd","date")}${field("الحالة","ptStatus","select",'<option value="active">نشط</option><option value="suspended">موقوف</option><option value="expired">منتهي</option>')}</div><button class="btn full">حفظ</button></form>`);
+ $("ptName").value=x.full_name||"";$("ptNo").value=x.patron_number||"PT-"+Date.now().toString().slice(-7);$("ptEmail").value=x.email||"";$("ptPhone").value=x.phone||"";$("ptType").value=x.patron_type||"regular";$("ptDept").value=x.department||"";$("ptStart").value=x.membership_start||new Date().toISOString().slice(0,10);$("ptEnd").value=x.membership_end||"";$("ptStatus").value=x.status||"active";
+ $("patronForm").onsubmit=async e=>{e.preventDefault();const row={library_id:libraryId,full_name:$("ptName").value.trim(),patron_number:$("ptNo").value.trim(),email:$("ptEmail").value.trim()||null,phone:$("ptPhone").value.trim()||null,patron_type:$("ptType").value,department:$("ptDept").value.trim()||null,membership_start:$("ptStart").value,status:$("ptStatus").value,membership_end:$("ptEnd").value||null};try{const q=x.id?sb.from("patrons").update(row).eq("id",x.id).eq("library_id",libraryId):sb.from("patrons").insert(row);const {error}=await q;if(error)throw error;$("modal").classList.add("hidden");await patronsPage();notify("تم حفظ المستفيد")}catch(e){notify(err(e),"err")}};
+}
+async function loansPage(){
+ const [loans,items,patrons,records]=await Promise.all([getRows("loans"),getRows("items"),getRows("patrons"),getRows("bibliographic_records")]);
+ const im=Object.fromEntries(items.map(x=>[x.id,x])),pm=Object.fromEntries(patrons.map(x=>[x.id,x])),rm=Object.fromEntries(records.map(x=>[x.id,x]));
+ $("content").innerHTML=pageHead("الإعارة والإرجاع","إدارة حركة إعارة النسخ ومواعيد الإرجاع.",'<button class="btn" id="newLoan">＋ إعارة جديدة</button>')+`<div class="panel">${table(["الكتاب","الباركود","المستفيد","تاريخ الإعارة","تاريخ الاستحقاق","الحالة",""],loans.map(x=>`<tr><td>${esc(rm[im[x.item_id]?.record_id]?.title||"—")}</td><td>${esc(im[x.item_id]?.barcode||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc(x.loan_date)}</td><td>${esc(x.due_date)}</td><td><span class="pill ${x.loan_status==="active"?"amber":"green"}">${esc(x.loan_status)}</span></td><td>${x.loan_status==="active"?`<button class="btn small" onclick="returnLoan('${x.id}')">تسجيل الإرجاع</button>`:"—"}</td></tr>`))}</div>`;
+ $("newLoan").onclick=()=>loanForm(items.filter(i=>i.item_status==="available"),patrons);
+ window.returnLoan=async id=>{if(!confirm("تأكيد تسجيل إرجاع النسخة؟"))return;try{await rpc("return_loan",{p_loan_id:id});notify("تم تسجيل إرجاع النسخة");await loansPage()}catch(e){notify(err(e),"err")}};
+}
+function loanForm(items,patrons){
+ modal("تسجيل إعارة",`<form id="loanForm">${field("النسخة المتاحة","lnItem","select",items.map(i=>`<option value="${i.id}">${esc(i.barcode)} — ${esc(i.shelf_mark||i.location||"")}</option>`).join(""))}${field("المستفيد","lnPatron","select",patrons.filter(p=>p.status==="active").map(p=>`<option value="${p.id}">${esc(p.full_name)} — ${esc(p.patron_number)}</option>`).join(""))}${field("تاريخ الاستحقاق","lnDue","date")}<button class="btn full">تأكيد الإعارة</button></form>`);
+ $("lnDue").value=new Date(Date.now()+14*86400000).toISOString().slice(0,10);
+ $("loanForm").onsubmit=async e=>{e.preventDefault();try{await rpc("create_loan",{p_library_id:libraryId,p_item_id:$("lnItem").value,p_patron_id:$("lnPatron").value,p_due_date:$("lnDue").value});$("modal").classList.add("hidden");await loansPage();notify("تم تسجيل الإعارة")}catch(e){notify(err(e),"err")}};
+}
+async function reservationsPage(){
+ const [rows,records,patrons]=await Promise.all([getRows("reservations"),getRows("bibliographic_records"),getRows("patrons")]);const rm=Object.fromEntries(records.map(x=>[x.id,x])),pm=Object.fromEntries(patrons.map(x=>[x.id,x]));
+ $("content").innerHTML=pageHead("الحجوزات","متابعة طلبات حجز عناوين الكتب.",'<button class="btn" id="newReservation">＋ حجز جديد</button>')+`<div class="panel">${table(["الكتاب","المستفيد","تاريخ الحجز","انتهاء الحجز","الحالة"],rows.map(x=>`<tr><td>${esc(rm[x.record_id]?.title||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc((x.reservation_date||"").slice(0,10))}</td><td>${esc(x.expiry_date||"—")}</td><td><span class="pill">${esc(x.reservation_status)}</span></td></tr>`))}</div>`;
+ $("newReservation").onclick=()=>{modal("إنشاء حجز",`<form id="resForm">${field("الكتاب","rsRecord","select",records.map(r=>`<option value="${r.id}">${esc(r.title)}</option>`).join(""))}${field("المستفيد","rsPatron","select",patrons.filter(p=>p.status==="active").map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}${field("تاريخ انتهاء الحجز (اختياري)","rsExpiry","date")}<button class="btn full">حفظ الحجز</button></form>`);$("resForm").onsubmit=async e=>{e.preventDefault();try{await rpc("create_reservation",{p_library_id:libraryId,p_record_id:$("rsRecord").value,p_patron_id:$("rsPatron").value,p_expiry_date:$("rsExpiry").value||null});$("modal").classList.add("hidden");notify("تم حفظ الحجز");await reservationsPage()}catch(e){notify(err(e),"err")}}};
+}
+async function finesPage(){
+ const [rows,patrons]=await Promise.all([getRows("fines"),getRows("patrons")]);const pm=Object.fromEntries(patrons.map(x=>[x.id,x]));
+ $("content").innerHTML=pageHead("الغرامات","تسجيل الغرامات ومتابعة المدفوعات.",'<button class="btn" id="newFine">＋ غرامة جديدة</button>')+`<div class="panel">${table(["المستفيد","المبلغ","السبب","تاريخ الإصدار","الحالة",""],rows.map(x=>`<tr><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc(x.fine_amount)} ج.م</td><td>${esc(x.reason)}</td><td>${esc((x.issued_at||"").slice(0,10))}</td><td><span class="pill ${x.fine_status==="paid"?"green":"red"}">${esc(x.fine_status)}</span></td><td>${x.fine_status==="unpaid"?`<button class="btn small" onclick="payFine('${x.id}')">تسجيل السداد</button>`:"—"}</td></tr>`))}</div>`;
+ $("newFine").onclick=()=>{modal("تسجيل غرامة",`<form id="fineForm">${field("المستفيد","fnPatron","select",patrons.map(p=>`<option value="${p.id}">${esc(p.full_name)}</option>`).join(""))}${field("المبلغ بالجنيه","fnAmount","number",'min="0.01" step="0.01"')}${field("السبب","fnReason")}<button class="btn full">حفظ الغرامة</button></form>`);$("fineForm").onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.from("fines").insert({library_id:libraryId,patron_id:$("fnPatron").value,fine_amount:Number($("fnAmount").value),reason:$("fnReason").value.trim(),fine_status:"unpaid"});if(error)throw error;$("modal").classList.add("hidden");notify("تم تسجيل الغرامة");await finesPage()}catch(e){notify(err(e),"err")}}};
+ window.payFine=async id=>{if(!confirm("تأكيد سداد الغرامة؟"))return;try{await rpc("pay_fine",{p_fine_id:id});notify("تم تسجيل سداد الغرامة");await finesPage()}catch(e){notify(err(e),"err")}};
+}
+
+async function reportsPage(){
+ const [b,i,p,l,r,f]=await Promise.all(["bibliographic_records","items","patrons","loans","reservations","fines"].map(t=>getRows(t)));
+ const today=new Date().toISOString().slice(0,10);
+ const rm=Object.fromEntries(b.map(x=>[x.id,x]));
+ const im=Object.fromEntries(i.map(x=>[x.id,x]));
+ const pm=Object.fromEntries(p.map(x=>[x.id,x]));
+
+ // Collections & Copies stats
+ const byType={book:0,journal:0,thesis:0,other:0};
+ b.forEach(x=>{const k=byType[x.record_type]!==undefined?x.record_type:"other";byType[k]++});
+ const availItems=i.filter(x=>x.item_status==="available").length;
+ const loanedItems=i.filter(x=>x.item_status==="loaned"||x.item_status==="checked_out").length;
+ const otherItems=i.length-availItems-loanedItems;
+
+ // Loans & Overdue
+ const active=l.filter(x=>x.loan_status==="active");
+ const returned=l.filter(x=>x.loan_status==="returned");
+ const overdue=active.filter(x=>x.due_date&&x.due_date<today);
+
+ // Pending Reservations
+ const pendingRes=r.filter(x=>["pending","active","waiting"].includes((x.reservation_status||"").toLowerCase()));
+
+ // Fines & Payments
+ const unpaid=f.filter(x=>x.fine_status==="unpaid");
+ const paid=f.filter(x=>x.fine_status==="paid");
+ const unpaidSum=unpaid.reduce((s,x)=>s+Number(x.fine_amount||0),0);
+ const paidSum=paid.reduce((s,x)=>s+Number(x.fine_amount||0),0);
+
+ const printBtn=`<button class="btn no-print" onclick="window.print()">🖨️ طباعة التقرير</button>`;
+
+ $("content").innerHTML=
+ `<div class="print-header">
+   <div class="ph-brand">
+     <img src="./icon.png" alt="Librora" onerror="this.style.display='none'">
+     <div>
+       <h1>${esc(library?.name||"Librora")} — تقرير المكتبة</h1>
+       <p>تقرير إحصائي وتشغيلي شامل</p>
+     </div>
+   </div>
+   <div class="subtle">تاريخ الإصدار: <b>${today}</b></div>
+ </div>`+
+ pageHead("التقارير والإحصائيات","مؤشرات تشغيلية شاملة للمجموعات والإعارات والحجوزات والغرامات جاهزة للطباعة.",printBtn)+
+ `<div class="cards">
+   ${stat("إجمالي العناوين",b.length,"📚")}
+   ${stat("إجمالي النسخ",i.length,"▤")}
+   ${stat("المستفيدون",p.length,"♙")}
+   ${stat("إجمالي الإعارات",l.length,"⇄")}
+   ${stat("الإعارات النشطة",active.length,"◷")}
+   ${stat("الإعارات المتأخرة",overdue.length,"⚠")}
+   ${stat("الحجوزات المعلقة",pendingRes.length,"⌛")}
+   ${stat("غرامات غير مسددة",unpaid.length,"◈")}
+ </div>
+ <div class="grid2">
+   <div class="panel">
+     <h2>إحصائيات المجموعات والكتب والنسخ</h2>
+     ${table(["البند","العدد"],[
+       `<tr><td>كتب</td><td><b>${byType.book}</b></td></tr>`,
+       `<tr><td>دوريات</td><td><b>${byType.journal}</b></td></tr>`,
+       `<tr><td>رسائل جامعية</td><td><b>${byType.thesis}</b></td></tr>`,
+       `<tr><td>مواد أخرى</td><td><b>${byType.other}</b></td></tr>`,
+       `<tr><td>نسخ متاحة</td><td><span class="pill green">${availItems}</span></td></tr>`,
+       `<tr><td>نسخ معارة</td><td><span class="pill amber">${loanedItems}</span></td></tr>`,
+       `<tr><td>نسخ أخرى</td><td><span class="pill">${otherItems}</span></td></tr>`
+     ])}
+   </div>
+   <div class="panel">
+     <h2>الغرامات والمدفوعات</h2>
+     ${table(["الحالة","العدد","إجمالي المبلغ"],[
+       `<tr><td><span class="pill green">مسددة (مدفوعات)</span></td><td>${paid.length}</td><td><b>${paidSum.toFixed(2)} ج.م</b></td></tr>`,
+       `<tr><td><span class="pill red">غير مسددة</span></td><td>${unpaid.length}</td><td><b>${unpaidSum.toFixed(2)} ج.م</b></td></tr>`,
+       `<tr><td><b>الإجمالي الكلي</b></td><td><b>${f.length}</b></td><td><b>${(paidSum+unpaidSum).toFixed(2)} ج.م</b></td></tr>`
+     ])}
+     <p class="subtle" style="margin-top:10px">الإعارات المُرجعة حتى الآن: <b>${returned.length}</b> من أصل <b>${l.length}</b> إعارة.</p>
+   </div>
+ </div>
+ <div class="panel">
+   <h2>الإعارات المتأخرة (${overdue.length})</h2>
+   ${table(["الكتاب","الباركود","المستفيد","تاريخ الإعارة","تاريخ الاستحقاق"],overdue.map(x=>`<tr><td>${esc(rm[im[x.item_id]?.record_id]?.title||"—")}</td><td>${esc(im[x.item_id]?.barcode||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc(x.loan_date)}</td><td><span class="pill red">${esc(x.due_date)}</span></td></tr>`))}
+ </div>
+ <div class="panel">
+   <h2>الحجوزات المعلقة (${pendingRes.length})</h2>
+   ${table(["الكتاب","المستفيد","تاريخ الحجز","انتهاء الحجز","الحالة"],pendingRes.map(x=>`<tr><td>${esc(rm[x.record_id]?.title||"—")}</td><td>${esc(pm[x.patron_id]?.full_name||"—")}</td><td>${esc((x.reservation_date||"").slice(0,10))}</td><td>${esc(x.expiry_date||"—")}</td><td><span class="pill amber">${esc(x.reservation_status)}</span></td></tr>`))}
+ </div>`;
+}
+
+async function settingsPage(){
+ $("content").innerHTML=pageHead("إعدادات المكتبة","بيانات المكتبة وإدارة دعوات الأعضاء.")+`<div class="panel"><h2>بيانات المكتبة</h2><form id="settingsForm"><div class="form-grid">${field("اسم المكتبة","stName")}${field("النوع","stType","select",'<option value="public">عامة</option><option value="school">مدرسية</option><option value="university">جامعية</option><option value="special">متخصصة</option><option value="private">خاصة</option>')}${field("البريد الإلكتروني","stEmail","email")}${field("الهاتف","stPhone","tel")}${field("العنوان","stAddress")}${field("الوصف","stDesc","textarea")}</div><button class="btn">حفظ البيانات</button></form></div><div class="panel"><h2>دعوة عضو جديد</h2><p class="muted">إنشاء كود دعوة حسب الصلاحية.</p><div class="toolbar"><select id="inviteRole"><option value="librarian">أمين مكتبة</option><option value="cataloger">فهرسة</option><option value="circulation_staff">إعارة</option></select><button class="btn" id="makeInvite">إنشاء كود دعوة</button></div><p id="inviteOutput" class="msg"></p></div>`;
+ $("stName").value=library?.name||"";$("stType").value=library?.library_type||"public";$("stEmail").value=library?.email||"";$("stPhone").value=library?.phone||"";$("stAddress").value=library?.address||"";$("stDesc").value=library?.description||"";
+ $("settingsForm").onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.from("libraries").update({name:$("stName").value.trim(),library_type:$("stType").value,email:$("stEmail").value.trim()||null,phone:$("stPhone").value.trim()||null,address:$("stAddress").value.trim()||null,description:$("stDesc").value.trim()||null}).eq("id",libraryId);if(error)throw error;await loadWorkspace();notify("تم حفظ بيانات المكتبة")}catch(e){notify("تعذر التحديث: "+err(e),"err")}};
+ $("makeInvite").onclick=async()=>{try{const code=await rpc("create_library_invite",{p_library_id:libraryId,p_role:$("inviteRole").value});$("inviteOutput").textContent="كود الدعوة: "+code;$("inviteOutput").className="msg ok"}catch(e){$("inviteOutput").textContent=err(e)}};
+}
+$("googleLogin").onclick=async()=>{authMessage("جارٍ الانتقال إلى Google...");try{const {error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:SITE_URL}});if(error)throw error}catch(e){authMessage(err(e))}};
+$("loginForm").onsubmit=async e=>{e.preventDefault();authMessage("جارٍ تسجيل الدخول...");try{const {data,error}=await sb.auth.signInWithPassword({email:$("loginEmail").value.trim(),password:$("loginPass").value});if(error)throw error;user=data.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");await loadWorkspace()}catch(e){authMessage(err(e))}};
+$("signupForm").onsubmit=async e=>{e.preventDefault();authMessage("جارٍ إنشاء الحساب...");const kind=$("suKind").value;const meta={full_name:$("suName").value.trim(),librora_setup_kind:kind};if(kind==="owner"){meta.librora_library_name=$("suLibrary").value.trim();meta.librora_library_type=$("suType").value}else meta.librora_invite_code=$("suInvite").value.trim();try{const {data,error}=await sb.auth.signUp({email:$("suEmail").value.trim(),password:$("suPass").value,options:{data:meta,emailRedirectTo:SITE_URL}});if(error)throw error;if(data.session){user=data.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");await finishNewUser(meta)}else authMessage("تم إنشاء الحساب. افتحي رسالة تأكيد البريد ثم سجّلي الدخول.",true)}catch(e){authMessage(err(e))}};
+async function finishNewUser(meta){try{if(meta.librora_setup_kind==="owner")await rpc("create_library_for_current_user",{p_name:meta.librora_library_name,p_library_type:meta.librora_library_type,p_description:null});else await rpc("accept_library_invite",{p_code:meta.librora_invite_code});await loadWorkspace()}catch(e){notify(err(e),"err");await loadWorkspace()}}
+$("toSignup").onclick=()=>authView("signupView");$("toForgot").onclick=()=>authView("forgotView");$("backLogin1").onclick=$("backLogin2").onclick=()=>authView("loginView");
+$("suKind").onchange=()=>{$("suOwner").classList.toggle("hidden",$("suKind").value!=="owner");$("suJoin").classList.toggle("hidden",$("suKind").value!=="join")};
+$("forgotForm").onsubmit=async e=>{e.preventDefault();try{const {error}=await sb.auth.resetPasswordForEmail($("forgotEmail").value.trim(),{redirectTo:SITE_URL});if(error)throw error;authMessage("إذا كان البريد مسجلًا، ستصلك رسالة استعادة.",true)}catch(e){authMessage(err(e))}};
+$("logout").onclick=async()=>{await sb.auth.signOut();user=null;libraryId=null;$("app").classList.add("hidden");$("auth").classList.remove("hidden");authView("loginView")};
+$("menuBtn").onclick=()=>$("side").classList.toggle("open");
+sb.auth.onAuthStateChange(async(event,session)=>{if(event==="SIGNED_IN"&&session&&!user){user=session.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");try{await loadWorkspace()}catch(e){notify(err(e),"err")}}});
+(async()=>{const {data,error}=await sb.auth.getSession();if(error){authMessage(err(error));return}if(data.session){user=data.session.user;$("auth").classList.add("hidden");$("app").classList.remove("hidden");try{await loadWorkspace()}catch(e){notify(err(e),"err")}}})();
+if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("./service-worker.js").then(()=>console.log("Librora is ready")).catch(error=>console.error("Service Worker error:",error))})}
+</script>
+</body>
+</html>
